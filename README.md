@@ -4,7 +4,9 @@ Raycaster-FPS i Gamla stan i Stockholm, i klassisk stil. En polisinsatsstyrka sl
 
 All grafik, musik och ljud genereras procedurellt i webbläsaren. Spelet har inga beroenden och kräver ingen build.
 
-## Kör
+**Spela direkt i webbläsaren: https://snails.se/stadsholmen-3d/**
+
+## Kör lokalt
 
 ```
 python -m http.server 8743 --bind 127.0.0.1
