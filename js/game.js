@@ -466,7 +466,9 @@ function drawWeapon() {
   const fw = fr[f] || fr[0];
   const k = VH * 0.74 / Spr.WV_H;
   const bx = Math.cos(P.bob) * 7 * P.moving, by = Math.abs(Math.sin(P.bob)) * 7 * P.moving;
-  const x = W / 2 - Spr.WV_W * k / 2 + bx * k, y = VH - Spr.WV_H * k + by * k + 4 * k;
+  // kornet ska ligga strax under siktet; annars skymmer vapnet målet och mynningsflamman hamnar ovanför fienden
+  const drop = Math.max(0, HALF + VH * 0.03 - (VH - Spr.WV_H * k + 4 * k + gunTopRow(P.cur) * k));
+  const x = W / 2 - Spr.WV_W * k / 2 + bx * k, y = VH - Spr.WV_H * k + by * k + 4 * k + drop;
   const li = lightAt(P.x, P.y);
   const lum = (M.lmR[li] + M.lmG[li] + M.lmB[li]) / 3 / 256;
   const b = Math.max(0.8, Math.min(1.35, lum * 1.1 + 0.5 + G.flash * 0.5));
@@ -474,6 +476,16 @@ function drawWeapon() {
   ctx.drawImage(fw.base, x, y, Spr.WV_W * k, Spr.WV_H * k);
   if ('filter' in ctx) ctx.filter = 'none';
   if (fw.flash) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(fw.flash, x, y, Spr.WV_W * k, Spr.WV_H * k); ctx.globalCompositeOperation = 'source-over'; }
+}
+
+// översta synliga raden i vapnets viloruta, i vapenbildens pixlar
+const gunTopCache = [];
+function gunTopRow(i) {
+  if (gunTopCache[i] !== undefined) return gunTopCache[i];
+  const c = Spr.weapons[i][0].base, d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let top = 0;
+  outer: for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3] > 20) { top = y; break outer; }
+  return (gunTopCache[i] = top);
 }
 
 // ---------- HUD ----------
