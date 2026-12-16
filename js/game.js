@@ -460,12 +460,12 @@ function drawWeapon() {
     else f = k < 0.35 ? 1 : (k < 0.8 ? 2 : 0);
   }
   const fw = fr[f] || fr[0];
-  const k = VH * 0.62 / Spr.WV_H;
+  const k = VH * 0.74 / Spr.WV_H;
   const bx = Math.cos(P.bob) * 7 * P.moving, by = Math.abs(Math.sin(P.bob)) * 7 * P.moving;
   const x = W / 2 - Spr.WV_W * k / 2 + bx * k, y = VH - Spr.WV_H * k + by * k + 4 * k;
   const li = lightAt(P.x, P.y);
   const lum = (M.lmR[li] + M.lmG[li] + M.lmB[li]) / 3 / 256;
-  const b = Math.max(0.62, Math.min(1.35, lum * 1.3 + 0.3 + G.flash * 0.6));
+  const b = Math.max(0.8, Math.min(1.35, lum * 1.1 + 0.5 + G.flash * 0.5));
   if ('filter' in ctx) ctx.filter = `brightness(${b.toFixed(2)})`;
   ctx.drawImage(fw.base, x, y, Spr.WV_W * k, Spr.WV_H * k);
   if ('filter' in ctx) ctx.filter = 'none';

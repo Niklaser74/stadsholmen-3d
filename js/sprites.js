@@ -331,13 +331,34 @@ const Spr = (() => {
 
   // ---------- Förstapersonsvapen (320x200 logiska pixlar) ----------
   const WV_W = 320, WV_H = 200;
-  function glove(g, x, y, rx, ry, rot) { g.save(); g.translate(x, y); g.rotate(rot || 0); ell(g, 0, 0, rx, ry, '#3a3e38'); ell(g, -rx * 0.3, -ry * 0.3, rx * 0.55, ry * 0.45, 'rgba(255,255,255,0.12)'); g.restore(); }
-  function sleeve(g, pts) { g.fillStyle = '#34444e'; g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.closePath(); g.fill(); }
+  // Tydlighet: ljusa sandfärgade handskar och blå ärmar mot mörka vapen, ljusa kanter (rim light) och svart kontur.
+  const GLOVE = '#9a8260', GLOVE_D = '#6e5a40', SLEEVE = '#2c3e62', SLEEVE_L = '#41598a';
+  function glove(g, x, y, rx, ry, rot) {
+    g.save(); g.translate(x, y); g.rotate(rot || 0);
+    ell(g, 0, 0, rx + 2, ry + 2, 'rgba(0,0,0,0.75)');
+    const gr = g.createLinearGradient(-rx, -ry, rx, ry); gr.addColorStop(0, '#c0a67e'); gr.addColorStop(0.5, GLOVE); gr.addColorStop(1, GLOVE_D);
+    ell(g, 0, 0, rx, ry, gr);
+    g.strokeStyle = 'rgba(60,45,30,0.6)'; g.lineWidth = 2;
+    for (let i = -1; i <= 1; i++) { g.beginPath(); g.moveTo(-rx * 0.6, i * ry * 0.35); g.quadraticCurveTo(0, i * ry * 0.35 + 4, rx * 0.6, i * ry * 0.35); g.stroke(); }
+    g.restore();
+  }
+  function sleeve(g, pts) {
+    g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.closePath();
+    const gr = g.createLinearGradient(pts[0], pts[1], pts[4], pts[5]); gr.addColorStop(0, SLEEVE_L); gr.addColorStop(1, SLEEVE);
+    g.fillStyle = gr; g.fill(); g.strokeStyle = 'rgba(0,0,0,0.8)'; g.lineWidth = 2; g.stroke();
+  }
+  // fylld polygon med gradient och svart kontur
+  function poly(g, pts, c0, c1, gx0, gy0, gx1, gy1) {
+    g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.closePath();
+    if (c1) { const gr = g.createLinearGradient(gx0, gy0, gx1, gy1); gr.addColorStop(0, c0); gr.addColorStop(1, c1); g.fillStyle = gr; } else g.fillStyle = c0;
+    g.fill(); g.strokeStyle = 'rgba(0,0,0,0.85)'; g.lineWidth = 2; g.lineJoin = 'round'; g.stroke();
+  }
+  function rim(g, x0, y0, x1, y1, a) { g.strokeStyle = `rgba(200,215,235,${a || 0.55})`; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); }
   function flash(g, x, y, s) {
-    const fg = g.createRadialGradient(x, y, 1, x, y, 40 * s);
+    const fg = g.createRadialGradient(x, y, 1, x, y, 44 * s);
     fg.addColorStop(0, 'rgba(255,255,240,1)'); fg.addColorStop(0.25, 'rgba(255,230,120,0.95)'); fg.addColorStop(0.6, 'rgba(255,140,30,0.55)'); fg.addColorStop(1, 'rgba(255,90,0,0)');
     g.fillStyle = fg; g.beginPath();
-    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = (i % 2 ? 12 : 40) * s; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8); }
+    for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = (i % 2 ? 13 : 44) * s; g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.8); }
     g.closePath(); g.fill();
   }
   function wcanvas(fn) { const c = mkCanvas(WV_W, WV_H); fn(c.getContext('2d')); return c; }
@@ -345,68 +366,97 @@ const Spr = (() => {
   function knife(stage) {
     const p = [[0, 0, 0], [-40, -40, -0.5], [-60, -70, -0.7], [-30, -30, -0.4]][stage];
     return { base: wcanvas(g => {
-      g.save(); g.translate(230 + p[0], 190 + p[1]); g.rotate(-0.6 + p[2]);
-      sleeve(g, [-30, 10, 30, 10, 40, 80, -40, 80]);
-      const bg = g.createLinearGradient(-8, 0, 8, 0); bg.addColorStop(0, '#d8dce0'); bg.addColorStop(0.5, '#8a9098'); bg.addColorStop(1, '#5a6068');
-      g.fillStyle = bg; g.beginPath(); g.moveTo(-7, -30); g.lineTo(7, -30); g.lineTo(6, -95); g.lineTo(-7, -110); g.closePath(); g.fill();
-      g.fillStyle = '#2a2a2c'; g.fillRect(-14, -32, 28, 6);
-      rrect(g, -8, -28, 16, 36, 3, '#151515');
-      glove(g, 0, -5, 20, 16);
+      g.save(); g.translate(232 + p[0], 192 + p[1]); g.rotate(-0.6 + p[2]);
+      sleeve(g, [-32, 12, 32, 12, 42, 90, -42, 90]);
+      poly(g, [-9, -30, 9, -30, 8, -100, -2, -122, -9, -104], '#e8ecf0', '#7a828c', -9, 0, 9, 0);
+      g.fillStyle = 'rgba(255,255,255,0.75)'; g.fillRect(-7, -100, 2, 68);
+      rim(g, 8, -32, 7, -100, 0.9);
+      poly(g, [-16, -34, 16, -34, 16, -27, -16, -27], '#4a4c50');
+      poly(g, [-9, -27, 9, -27, 10, 10, -10, 10], '#2a2a2c', '#151517', -9, 0, 9, 0);
+      glove(g, 0, -4, 22, 17);
       g.restore();
     }), flash: null };
   }
   function pistol(stage) {
-    const rec = [0, 14, 6][stage];
+    const rec = [0, 12, 5][stage], slide = stage === 1 ? 7 : 0;
     const base = wcanvas(g => {
-      g.save(); g.translate(160, 200 + rec * 0.5);
-      sleeve(g, [-90, 10, -40, -20, -10, 40, -80, 40]); sleeve(g, [90, 10, 40, -20, 10, 40, 80, 40]);
-      glove(g, -26, -40, 26, 22, 0.3); glove(g, 26, -40, 26, 22, -0.3);
-      rrect(g, -15, -92 + rec, 30, 26, 3, '#18181a');
-      g.fillStyle = '#2a2a2e'; g.fillRect(-15, -92 + rec, 30, 4);
-      g.fillStyle = '#0c0c0e'; g.fillRect(-12, -98 + rec, 6, 7); g.fillRect(6, -98 + rec, 6, 7); g.fillRect(-2, -100 + rec, 4, 8);
-      g.fillStyle = '#e0e0e0'; g.fillRect(-10, -96 + rec, 2, 2); g.fillRect(8, -96 + rec, 2, 2);
-      rrect(g, -13, -66, 26, 40, 3, '#141416');
-      glove(g, 0, -50, 22, 18);
+      g.save(); g.translate(0, rec * 0.7);
+      sleeve(g, [60, 200, 108, 150, 150, 170, 130, 200]); sleeve(g, [280, 200, 226, 150, 190, 172, 214, 200]);
+      // stomme och grepp
+      poly(g, [150, 140, 192, 140, 202, 200, 144, 200], '#3a3d42', '#1c1e22', 150, 140, 200, 200);
+      poly(g, [186, 140, 192, 140, 194, 160, 180, 166, 182, 150], '#2a2c30');
+      g.save(); g.translate(0, slide);
+      // slide: ovansida, högersida och baksida i perspektiv
+      poly(g, [147, 116, 189, 116, 179, 66, 161, 66], '#8a929c', '#3e434a', 0, 66, 0, 116);
+      poly(g, [189, 116, 197, 142, 186, 74, 179, 66], '#4a5058', '#262a30', 180, 0, 197, 0);
+      poly(g, [147, 116, 189, 116, 197, 142, 151, 142], '#30343a', '#1c1f24', 0, 116, 0, 142);
+      for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(190 + i * 1.3, 118 + i * 4, 4, 2); }
+      rim(g, 161, 67, 147, 116, 0.8); rim(g, 147, 116, 189, 116, 0.7);
+      // sikten med vita prickar
+      poly(g, [158, 116, 166, 116, 166, 108, 158, 108], '#111'); poly(g, [174, 116, 182, 116, 182, 108, 174, 108], '#111');
+      ell(g, 162, 112, 2.2, 2.2, '#f4f4f0'); ell(g, 178, 112, 2.2, 2.2, '#f4f4f0');
+      poly(g, [167, 66, 173, 66, 172, 58, 168, 58], '#111'); ell(g, 170, 61, 1.8, 1.8, '#f4f4f0');
+      g.restore();
+      // händer
+      glove(g, 138, 170, 30, 24, 0.5); glove(g, 204, 176, 30, 25, -0.4);
+      ell(g, 172, 150, 11, 7, GLOVE); rim(g, 162, 147, 180, 145, 0.4);
       g.restore();
     });
-    return { base, flash: stage === 1 ? wcanvas(g => flash(g, 160, 92, 1)) : null };
+    return { base, flash: stage === 1 ? wcanvas(g => flash(g, 170, 54 + 12 * 0.7, 1)) : null };
   }
   function rifle(stage) {
-    const rec = [0, 12, 5][stage];
+    const rec = [0, 11, 4][stage];
     const base = wcanvas(g => {
       g.save(); g.translate(0, rec);
-      sleeve(g, [320, 130, 250, 150, 230, 210, 320, 210]);
-      sleeve(g, [120, 210, 150, 160, 200, 170, 190, 210]);
-      // pipa och handskydd i perspektiv
-      g.fillStyle = '#1a1c18'; g.beginPath(); g.moveTo(178, 96); g.lineTo(196, 96); g.lineTo(250, 200); g.lineTo(150, 200); g.closePath(); g.fill();
-      g.fillStyle = '#2a2e26'; g.beginPath(); g.moveTo(180, 96); g.lineTo(188, 96); g.lineTo(196, 200); g.lineTo(160, 200); g.fill();
-      for (let i = 0; i < 6; i++) { g.fillStyle = '#0c0c0a'; const y = 120 + i * 13; g.fillRect(172 - (y - 96) * 0.18, y, 36 + (y - 96) * 0.45, 2); }
-      g.fillStyle = '#0e0e0c'; g.fillRect(181, 86, 12, 12);
-      // rödpunktsikte
-      rrect(g, 170, 64, 34, 30, 5, '#141414'); ell(g, 187, 79, 10, 9, '#1e2a30'); ell(g, 187, 79, 2.2, 2.2, '#ff2a2a');
+      sleeve(g, [320, 120, 262, 142, 238, 210, 320, 210]);
+      sleeve(g, [84, 210, 118, 150, 168, 160, 162, 210]);
+      // pipa och flamdämpare
+      poly(g, [173, 92, 185, 92, 184, 62, 174, 62], '#3a3e44', '#1e2024', 173, 0, 185, 0);
+      poly(g, [172, 66, 186, 66, 186, 56, 172, 56], '#18191c');
+      // handskydd med skenor
+      poly(g, [146, 156, 222, 156, 192, 90, 166, 90], '#5a6068', '#2a2e34', 0, 90, 0, 156);
+      for (let i = 0; i < 6; i++) { const t = i / 6, y = 96 + t * 56, hw = 13 + t * 24; g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(179 - hw, y, hw * 2, 2.5); g.fillStyle = 'rgba(220,230,240,0.25)'; g.fillRect(179 - hw, y - 1.5, hw * 2, 1.5); }
+      rim(g, 166, 91, 146, 156, 0.8);
+      // låda och kolv
+      poly(g, [138, 200, 236, 200, 222, 156, 146, 156], '#3c4046', '#1e2024', 0, 156, 0, 200);
+      rim(g, 146, 157, 222, 157, 0.6);
       // magasin
-      g.fillStyle = '#121212'; g.beginPath(); g.moveTo(200, 160); g.lineTo(226, 158); g.lineTo(236, 200); g.lineTo(206, 200); g.fill();
-      glove(g, 172, 176, 26, 20, 0.4); glove(g, 268, 182, 28, 22, -0.3);
+      poly(g, [210, 170, 240, 168, 256, 200, 222, 200], '#2a2c2e', '#141516', 210, 0, 256, 0);
+      // rödpunktsikte
+      poly(g, [156, 156, 204, 156, 200, 118, 160, 118], '#26282c', '#141518', 0, 118, 0, 156);
+      ell(g, 180, 133, 14, 11, '#0e1418'); ell(g, 180, 133, 12, 9, 'rgba(90,150,190,0.45)');
+      ell(g, 176, 130, 4, 2.5, 'rgba(255,255,255,0.35)'); ell(g, 180, 133, 2.4, 2.4, '#ff2a2a');
+      rim(g, 160, 119, 200, 119, 0.6);
+      glove(g, 150, 150, 24, 17, 0.6); glove(g, 266, 186, 30, 24, -0.3);
       g.restore();
     });
-    return { base, flash: stage === 1 ? wcanvas(g => flash(g, 187, 84, 1.1)) : null };
+    return { base, flash: stage === 1 ? wcanvas(g => flash(g, 179, 54 + 11, 1.1)) : null };
   }
   function lmg(stage) {
-    const rec = [0, 10, 7][stage];
+    const rec = [0, 9, 6][stage];
     const base = wcanvas(g => {
       g.save(); g.translate(0, rec);
-      sleeve(g, [320, 120, 240, 140, 220, 210, 320, 210]);
-      sleeve(g, [90, 210, 130, 150, 190, 160, 180, 210]);
-      g.fillStyle = '#1c1e18'; g.beginPath(); g.moveTo(170, 92); g.lineTo(200, 92); g.lineTo(262, 200); g.lineTo(130, 200); g.closePath(); g.fill();
-      g.fillStyle = '#30332a'; g.beginPath(); g.moveTo(176, 92); g.lineTo(186, 92); g.lineTo(190, 200); g.lineTo(150, 200); g.fill();
-      g.fillStyle = '#0c0c0a'; g.fillRect(180, 80, 10, 14);
-      rrect(g, 196, 140, 56, 46, 4, '#3a3a28'); g.fillStyle = '#2a2a1c'; g.fillRect(196, 150, 56, 3);
-      g.fillStyle = '#c09040'; for (let i = 0; i < 5; i++) g.fillRect(186 - i * 2, 132 + i * 4, 10, 3);
-      g.fillStyle = '#1a1a1a'; g.fillRect(166, 104, 4, 50); g.fillRect(200, 104, 4, 50);
-      glove(g, 152, 178, 28, 22, 0.4); glove(g, 274, 176, 28, 22, -0.3);
+      sleeve(g, [320, 110, 256, 134, 232, 210, 320, 210]);
+      sleeve(g, [70, 210, 108, 146, 160, 156, 154, 210]);
+      poly(g, [172, 90, 186, 90, 185, 56, 173, 56], '#3a3e44', '#1e2024', 172, 0, 186, 0);
+      poly(g, [170, 60, 188, 60, 188, 48, 170, 48], '#18191c');
+      // bärhandtag och ventilerad mantel
+      poly(g, [140, 160, 226, 160, 196, 88, 162, 88], '#4e5248', '#262822', 0, 88, 0, 160);
+      for (let i = 0; i < 7; i++) { const t = i / 7, y = 96 + t * 58; ell(g, 179 - 6 - t * 10, y, 3 + t * 2, 2 + t, 'rgba(0,0,0,0.55)'); ell(g, 179 + 6 + t * 10, y, 3 + t * 2, 2 + t, 'rgba(0,0,0,0.55)'); }
+      rim(g, 162, 89, 140, 160, 0.8);
+      poly(g, [132, 200, 240, 200, 226, 160, 140, 160], '#3a3c36', '#1a1b18', 0, 160, 0, 200);
+      rim(g, 140, 161, 226, 161, 0.6);
+      // lucka och sikte
+      poly(g, [156, 160, 206, 160, 202, 132, 160, 132], '#2c2e2a');
+      poly(g, [174, 132, 186, 132, 184, 120, 176, 120], '#141414'); ell(g, 180, 126, 2, 2, '#f4f4f0');
+      // sandfärgad lådmagasin och patronband
+      poly(g, [86, 166, 140, 162, 146, 200, 92, 200], '#8c7a52', '#5e4e30', 86, 0, 146, 0);
+      g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(90, 174, 52, 3);
+      for (let i = 0; i < 6; i++) poly(g, [136 + i * 3, 150 + i * 2, 146 + i * 3, 150 + i * 2, 146 + i * 3, 155 + i * 2, 136 + i * 3, 155 + i * 2], '#e0b050', '#9a7020', 0, 150, 0, 156);
+      glove(g, 150, 152, 24, 17, 0.6); glove(g, 272, 184, 30, 24, -0.3);
       g.restore();
     });
-    return { base, flash: stage ? wcanvas(g => flash(g, 185 + (stage === 2 ? 3 : -3), 84, stage === 1 ? 1.2 : 0.95)) : null };
+    return { base, flash: stage ? wcanvas(g => flash(g, 179 + (stage === 2 ? 3 : -3), 46 + rec, stage === 1 ? 1.25 : 1)) : null };
   }
 
   // ---------- Statusansikte ----------
