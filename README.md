@@ -42,10 +42,10 @@ node tools/check-levels.js bana.json  # en enskild bana
 `tools/osm-to-level.js` bygger en bana ur OpenStreetMap. Skriptet hämtar byggnader, vägar, järnväg, vatten och markanvändning via Overpass API och rastrerar dem till ett rutnät (2–4 m per ruta, högst 48×48). Banan skrivs ut som rektangel- och punktoperationer för `LEVELS`. Skriptet placerar start, dörrar, ett låst inre rum med utgångsspaken, röda nyckelkortet, ett lönnrum, fiender, föremål, lyktor och granar. Det provar nya slumpfrön tills banan klarar `check-levels.js`.
 
 ```
-node tools/osm-to-level.js --center 60.57030,16.26787 --cell 4 --size 48 \
+node tools/osm-to-level.js --center 60.57102,16.27043 --cell 4 --size 48 --ms --min-house 16 \
   --name Robertsholm --title "Uppdrag 4" --cache tools/osm/robertsholm.json --preview --js
 ```
 
-Rådatan cachas i `--cache`-filen, med multipolygonerna hopsatta och klippta mot utsnittet, så banan går att bygga om utan nätverk. `--refresh` hämtar på nytt. Där OSM saknar villor hittar skriptet på hus längs bostadsgatorna (`--synth auto|on|off`). Banan Robertsholm är genererad så och sedan handjusterad; handjusteringen ligger sist i dess `ops`.
+Rådatan cachas i `--cache`-filen, med multipolygonerna hopsatta och klippta mot utsnittet, så banan går att bygga om utan nätverk. `--refresh` hämtar på nytt. OSM saknar ofta villor. Med `--ms` hämtas också Microsofts maskinritade huskonturer (Global ML Building Footprints, ODbL) för samma område, och OSM-husen går före. Motorn har bara raka väggar, så hus under 1 500 m² rätas upp till axelparallella rektanglar. `--min-house` förstorar små villor så att det får plats ett rum innanför väggarna. Finns inga hus alls hittar skriptet på villor längs bostadsgatorna (`--synth auto|on|off`). Med Microsofts data läggs bara ett större påhittat hus till, och bara om inget riktigt hus går att dela till spakrum. Banan Robertsholm är genererad så och sedan handjusterad; handjusteringen ligger sist i dess `ops`.
 
-Använd OpenStreetMap, inte Google Maps. Googles villkor förbjuder att man härleder eget innehåll ur deras kartor, medan OSM:s licens (ODbL) tillåter det mot attribution. Kartdata © OpenStreetMap-bidragsgivare, https://www.openstreetmap.org/copyright.
+Använd OpenStreetMap, inte Google Maps. Googles villkor förbjuder att man härleder eget innehåll ur deras kartor, medan OSM:s licens (ODbL) tillåter det mot attribution. Kartdata © OpenStreetMap-bidragsgivare, https://www.openstreetmap.org/copyright. Husdata i Robertsholm: Microsoft Global ML Building Footprints, ODbL.

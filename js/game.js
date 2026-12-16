@@ -1184,7 +1184,7 @@ function drawMenu() {
     textCenter('OM SPELET', 70, 24, '#ffe8c8', 900);
     let y = wrapText('Stadsholmen 3D är ett fristående spel i stil med 90-talets korridorskjutare. Grafik, banor, ljud och musik är gjorda från grunden och genereras i webbläsaren.', 110, 13, 480);
     y = wrapText('Den högerextrema terrorcellen Järnkorpen planerar ett attentat. Du är insatsoperatör och skickas in i Gamla stan en snöig decembernatt, och sedan vidare till Robertsholm utanför Hofors. Cellen och dess symbol är påhittade.', y + 14, 13, 480);
-    y = wrapText('Banan Robertsholm bygger på kartdata från OpenStreetMap: © OpenStreetMap-bidragsgivare, ODbL (openstreetmap.org/copyright).', y + 14, 12, 480, '#9fb0c8');
+    y = wrapText('Banan Robertsholm bygger på kartdata från OpenStreetMap (© OpenStreetMap-bidragsgivare, openstreetmap.org/copyright) och husdata från Microsoft Global ML Building Footprints, båda under ODbL.', y + 14, 12, 480, '#9fb0c8');
     wrapText(IS_TOUCH ? 'Tryck för att gå tillbaka.' : 'Tryck Enter eller Esc för att gå tillbaka.', y + 22, 12, 480, '#7f8ea4');
   }
   if (G.mode === 'briefing') {
