@@ -235,6 +235,64 @@ const Tex = (() => {
     return set;
   }
 
+  // ---------- Tåg ----------
+  // Sidovägg i en vagn: ljus plastpanel, stort fönster mot snöig skog i natten, mörk list nedtill.
+  function trainWallTex(seed, win) {
+    const c = mkCanvas(TEX, TEX), g = c.getContext('2d'), r = makeRng(seed);
+    g.fillStyle = '#d9dcdc'; g.fillRect(0, 0, TEX, TEX);
+    grain(c, seed, 5, 10, false);
+    g.fillStyle = '#8c949a'; g.fillRect(0, 96, TEX, 32);                 // nedre panel
+    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 96, TEX, 2);
+    g.fillStyle = '#5a6268'; g.fillRect(0, 122, TEX, 6);                 // golvlist
+    g.fillStyle = '#b8bec2'; g.fillRect(0, 8, TEX, 3);                   // bagagehylla
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(0, 11, TEX, 3);
+    if (win) {
+      const wx = 10, wy = 22, ww = 108, wh = 62;
+      g.fillStyle = '#3c4348'; g.beginPath(); g.roundRect(wx - 4, wy - 4, ww + 8, wh + 8, 10); g.fill();
+      g.save(); g.beginPath(); g.roundRect(wx, wy, ww, wh, 8); g.clip();
+      const sk = g.createLinearGradient(0, wy, 0, wy + wh); sk.addColorStop(0, '#0b1224'); sk.addColorStop(1, '#25324c');
+      g.fillStyle = sk; g.fillRect(wx, wy, ww, wh);
+      g.fillStyle = '#dfe6f0'; g.fillRect(wx, wy + wh - 12, ww, 12);     // snö
+      g.fillStyle = '#0a1410';                                            // granar
+      for (let x = wx - 6; x < wx + ww; x += 9 + r() * 8) {
+        const th = 18 + r() * 22, b = wy + wh - 10;
+        g.beginPath(); g.moveTo(x, b); g.lineTo(x + 6, b - th); g.lineTo(x + 12, b); g.closePath(); g.fill();
+      }
+      if (seed % 3 === 0) { g.fillStyle = '#ffd890'; g.fillRect(wx + 20 + r() * 60, wy + wh - 22, 3, 3); } // ett ensamt ljus
+      g.fillStyle = 'rgba(200,220,255,0.10)'; g.beginPath(); g.moveTo(wx + 14, wy + wh); g.lineTo(wx + 44, wy); g.lineTo(wx + 58, wy); g.lineTo(wx + 28, wy + wh); g.fill();
+      g.restore();
+    } else {
+      g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(62, 18, 4, 78);       // panelskarv
+    }
+    return toU32(c);
+  }
+  // Gavel mellan vagnar: mörkare panel med en skylt.
+  function trainEndTex(seed) {
+    const c = mkCanvas(TEX, TEX), g = c.getContext('2d');
+    g.fillStyle = '#7d868c'; g.fillRect(0, 0, TEX, TEX);
+    grain(c, seed, 6, 12, false);
+    g.fillStyle = '#5a6268'; g.fillRect(0, 122, TEX, 6);
+    for (let x = 0; x < TEX; x += 32) { g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(x, 0, 2, 122); }
+    if (seed % 2) { g.fillStyle = '#1d3a6a'; g.fillRect(40, 26, 48, 18); g.fillStyle = '#e8eef8'; g.fillRect(46, 33, 36, 4); }
+    return toU32(c);
+  }
+  function trainFloorTex(seed) {
+    const c = mkCanvas(TEX, TEX), g = c.getContext('2d'), r = makeRng(seed);
+    g.fillStyle = '#4a5560'; g.fillRect(0, 0, TEX, TEX);
+    for (let i = 0; i < 900; i++) { const k = (r() - 0.5) * 50; g.fillStyle = `rgb(${74 + k},${85 + k},${96 + k})`; g.fillRect(r() * TEX, r() * TEX, 2, 2); }
+    grain(c, seed, 6, 10, false);
+    return toU32(c);
+  }
+  function trainCeilTex(seed) {
+    const c = mkCanvas(TEX, TEX), g = c.getContext('2d');
+    g.fillStyle = '#c9ccce'; g.fillRect(0, 0, TEX, TEX);
+    grain(c, seed, 4, 8, false);
+    g.fillStyle = '#f4f2e8'; g.fillRect(52, 0, 24, TEX);                 // ljusarmatur längs taket
+    g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(50, 0, 2, TEX); g.fillRect(76, 0, 2, TEX);
+    for (let y = 0; y < TEX; y += 64) { g.fillStyle = 'rgba(0,0,0,0.15)'; g.fillRect(0, y, TEX, 2); }
+    return toU32(c);
+  }
+
   // ---------- Interiörer ----------
   function roomTex(seed, wall, wood) {
     const c = mkCanvas(TEX, TEX), g = c.getContext('2d');
@@ -514,11 +572,15 @@ const Tex = (() => {
     T.interior[1] = [roomA, roomB]; T.interior[2] = [roomC, roomA]; T.interior[3] = [roomB, roomC]; T.interior[4] = [roomA, roomC];
     T.interior[5] = [roomA, roomB]; T.interior[6] = [pal, palaceTex(6)]; T.interior[7] = [brick, brick2]; T.interior[8] = [ex, ex];
     T.interior[9] = [roomB, roomA]; T.interior[10] = [roomA, roomC];
+    // 11 'N' tågets sidovägg (fönster och panel växlar), 12 'M' gavel mellan vagnar
+    const tw = [trainWallTex(111, true), trainWallTex(112, false)], te = [trainEndTex(121), trainEndTex(122)];
+    T.interior[11] = tw; T.interior[12] = te;
+    T.facade[11] = { ground: tw, mid: tw, top: tw }; T.facade[12] = { ground: te, mid: te, top: te };
     T.door = [doorTex(0), doorTex(1), doorTex(2)];
     T.jamb = jambTex();
     T.floors = {
       cobble: cobbleTex(81, false), cobbleSnow: cobbleTex(82, true), planks: plankTex(83), flags: flagTex(84), marble: marbleTex(85),
-      beams: beamCeil(86), vault: brickTex(87, [92, 46, 36], [60, 56, 52], false), palaceCeil: palaceCeil(88),
+      beams: beamCeil(86), trainFloor: trainFloorTex(89), trainCeil: trainCeilTex(90), vault: brickTex(87, [92, 46, 36], [60, 56, 52], false), palaceCeil: palaceCeil(88),
     };
     T.sky = sky();
   };

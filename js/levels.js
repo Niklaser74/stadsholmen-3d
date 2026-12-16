@@ -1,6 +1,7 @@
 'use strict';
 // Banor byggs av rektanglar ('r') och enskilda rutor ('s').
 // Väggar:   # ockra  R röd  Y gul  P ljus  C kyrka  G slott  B tegel  X utgångsspak  V faluröd trävilla  E gul trävilla
+//           N tågvägg med fönster  M gavel mellan vagnar
 // Banans tall: antal våningar på fasader mot gatan (standard 3; villaområden 2)
 // Lönnväggar (skjuts med Mellanslag): a=# p=P r=R y=Y b=B q=G
 // Dörrar:   D vanlig  1 röd nyckel  2 blå nyckel
@@ -102,11 +103,51 @@ const LEVELS = [
     ],
   },
   {
+    // Prototyp: regionaltåg i fem vagnar. Handbyggd. Vagnarna är 13 × 4 rutor invändigt.
+    // Gavlar (M) mellan vagnarna, sidoväggar med fönster (N). Säten är bänkar (I) längs fönstren.
+    name: 'Regionaltåget', title: 'Uppdrag 4', w: 71, h: 6, fill: 'N',
+    brief: 'Järnkorpen flyttar det sista av vapnen norrut med nattens regionaltåg mot Hofors. Ta dig framåt genom vagnarna. Röda kortet finns i bistron, det blå i resgodsvagnen. Dra i nödbromsen i förarhytten.',
+    outFloor: 'cobble', inFloor: 'trainFloor', inCeil: 'trainCeil', snow: false, par: 120,
+    fog: [10, 12, 18], fogD: 0.05, ambOut: [80, 80, 80], ambIn: [92, 90, 84],
+    ops: [
+      ['r', 1, 1, 69, 4, ','],
+      // gavlar och dörrar mellan vagnarna
+      ['r', 0, 1, 0, 4, 'M'], ['r', 70, 1, 70, 4, 'M'],
+      ['r', 14, 1, 14, 4, 'M'], ['r', 28, 1, 28, 4, 'M'], ['r', 42, 1, 42, 4, 'M'], ['r', 56, 1, 56, 4, 'M'], ['r', 66, 1, 66, 4, 'M'],
+      ['s', 14, 2, 'D'], ['s', 28, 2, 'D'], ['s', 42, 2, '1'], ['s', 56, 2, 'D'], ['s', 66, 2, '2'],
+      // vagn 1: sittvagn, start längst bak
+      ['s', 2, 3, '>'],
+      ['s', 4, 1, 'I'], ['s', 6, 1, 'I'], ['s', 8, 1, 'I'], ['s', 10, 1, 'I'], ['s', 12, 1, 'I'],
+      ['s', 4, 4, 'I'], ['s', 6, 4, 'I'], ['s', 8, 4, 'I'], ['s', 10, 4, 'I'], ['s', 12, 4, 'I'],
+      ['s', 7, 2, 'H'], ['s', 11, 3, 'g'], ['s', 3, 1, 'c'], ['s', 13, 4, 'f'], ['s', 9, 4, 'Q'],
+      // vagn 2: sittvagn med automatkarbinen
+      ['s', 17, 1, 'I'], ['s', 19, 1, 'I'], ['s', 21, 1, 'I'], ['s', 23, 1, 'I'], ['s', 25, 1, 'I'],
+      ['s', 17, 4, 'I'], ['s', 19, 4, 'I'], ['s', 21, 4, 'I'], ['s', 23, 4, 'I'], ['s', 25, 4, 'I'],
+      ['s', 21, 2, 'H'], ['s', 22, 3, 'm'], ['s', 26, 2, 'g'], ['s', 18, 2, 'h'],
+      ['s', 20, 1, 'w'], ['s', 24, 4, 'e'], ['s', 16, 4, 'c'],
+      // vagn 3: bistro med disk, röda kortet bakom disken
+      ['r', 36, 1, 40, 1, 'M'],
+      ['s', 31, 1, 'K'], ['s', 33, 1, 'K'], ['s', 31, 4, 'K'], ['s', 33, 4, 'K'],
+      ['s', 35, 2, 'H'], ['s', 38, 3, 'o'], ['s', 33, 2, 'm'],
+      ['s', 40, 4, '3'], ['s', 37, 2, 'f'], ['s', 35, 4, 'c'], ['s', 39, 4, 'l'],
+      // vagn 4: resgodsvagn, låst med röda kortet; lådor i sicksack, blå kortet
+      ['s', 45, 1, 'U'], ['s', 45, 2, 'U'], ['s', 48, 3, 'U'], ['s', 48, 4, 'U'],
+      ['s', 51, 1, 'U'], ['s', 51, 2, 'U'], ['s', 54, 3, 'U'], ['s', 54, 4, 'U'],
+      ['s', 49, 2, 'H'], ['s', 50, 3, 'd'], ['s', 53, 1, 'g'],
+      ['s', 47, 4, '4'], ['s', 52, 4, 'x'], ['s', 46, 4, 'u'], ['s', 49, 1, 'k'],
+      // vagn 5: sittvagn och förarhytt med nödbromsen
+      ['s', 59, 1, 'I'], ['s', 61, 1, 'I'], ['s', 63, 1, 'I'], ['s', 59, 4, 'I'], ['s', 61, 4, 'I'], ['s', 63, 4, 'I'],
+      ['s', 60, 2, 'H'], ['s', 62, 2, 'o'], ['s', 64, 3, 'm'], ['s', 58, 4, 'g'],
+      ['s', 65, 4, 'c'], ['s', 57, 1, 'x'],
+      ['s', 70, 2, 'X'], ['s', 69, 1, 'm'], ['s', 68, 4, 'e'],
+    ],
+  },
+  {
     // Genererad av tools/osm-to-level.js ur OpenStreetMap-data (© OpenStreetMap-bidragsgivare, ODbL).
     // Grundbanan: node tools/osm-to-level.js --cache tools/osm/robertsholm.json --cell 4 --size 48 --ms --min-house 16 --seed 1
     // Hus: Microsoft Global ML Building Footprints (ODbL), förstorade och uppräta. Hälften av villorna slumpas till trähus.
     // --center 60.57102,16.27043 --cell 4 --size 48x48 --seed 1; OSM-data hämtad 2026-12-16
-    name: 'Robertsholm', title: 'Uppdrag 4', w: 48, h: 48, fill: 'B',
+    name: 'Robertsholm', title: 'Uppdrag 5', w: 48, h: 48, fill: 'B',
     brief: 'Korpen är stoppad, men Järnkorpens vapenförråd finns kvar i villaområdet i Robertsholm utanför Hofors. Röda kortet öppnar förrådet i söder, där det blå kortet till gården i sydväst ligger. Slå av spaken där.',
     tall: 2, outFloor: 'cobbleSnow', inFloor: 'planks', inCeil: 'beams', snow: true, par: 240,
     fog: [14,18,34], fogD: 0.075, ambOut: [70,78,112], ambIn: [62,56,50],
@@ -192,7 +233,7 @@ function buildGrid(L) {
   for (let y = 0; y < L.h; y++) { if (!isWallChar(g[y][0])) g[y][0] = L.fill; if (!isWallChar(g[y][L.w - 1])) g[y][L.w - 1] = L.fill; }
   return g;
 }
-const WALL_CHARS = { '#': 1, R: 2, Y: 3, P: 4, C: 5, G: 6, B: 7, X: 8, V: 9, E: 10 };
+const WALL_CHARS = { '#': 1, R: 2, Y: 3, P: 4, C: 5, G: 6, B: 7, X: 8, V: 9, E: 10, N: 11, M: 12 };
 const PUSH_CHARS = { a: 1, r: 2, y: 3, p: 4, b: 7, q: 6 };
 function isWallChar(ch) { return ch in WALL_CHARS || ch in PUSH_CHARS; }
 

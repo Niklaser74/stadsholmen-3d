@@ -548,7 +548,7 @@ function drawAutomap() {
   const cell = Math.floor(Math.min((W - 40) / M.w, (VH - 40) / M.h));
   const ox = (W - cell * M.w) / 2, oy = (VH - cell * M.h) / 2;
   ctx.fillStyle = 'rgba(4,8,14,0.82)'; ctx.fillRect(0, 0, W, VH);
-  const cols = ['', '#c48a3e', '#98402e', '#d6b054', '#d6c6a8', '#cab084', '#b49668', '#84402e', '#30c060', '#80281f', '#cea856'];
+  const cols = ['', '#c48a3e', '#98402e', '#d6b054', '#d6c6a8', '#cab084', '#b49668', '#84402e', '#30c060', '#80281f', '#cea856', '#9aa4aa', '#6a747a'];
   for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) {
     const i = y * M.w + x; if (!M.seen[i]) continue;
     if (M.wall[i]) ctx.fillStyle = cols[M.wall[i]];
@@ -1183,7 +1183,7 @@ function drawMenu() {
   if (G.mode === 'about') {
     textCenter('OM SPELET', 70, 24, '#ffe8c8', 900);
     let y = wrapText('Stadsholmen 3D är ett fristående spel i stil med 90-talets korridorskjutare. Grafik, banor, ljud och musik är gjorda från grunden och genereras i webbläsaren.', 110, 13, 480);
-    y = wrapText('Den högerextrema terrorcellen Järnkorpen planerar ett attentat. Du är insatsoperatör och skickas in i Gamla stan en snöig decembernatt, och sedan vidare till Robertsholm utanför Hofors. Cellen och dess symbol är påhittade.', y + 14, 13, 480);
+    y = wrapText('Den högerextrema terrorcellen Järnkorpen planerar ett attentat. Du är insatsoperatör och skickas in i Gamla stan en snöig decembernatt, och sedan med nattåget vidare till Robertsholm utanför Hofors. Cellen och dess symbol är påhittade.', y + 14, 13, 480);
     y = wrapText('Banan Robertsholm bygger på kartdata från OpenStreetMap (© OpenStreetMap-bidragsgivare, openstreetmap.org/copyright) och husdata från Microsoft Global ML Building Footprints, båda under ODbL.', y + 14, 12, 480, '#9fb0c8');
     wrapText(IS_TOUCH ? 'Tryck för att gå tillbaka.' : 'Tryck Enter eller Esc för att gå tillbaka.', y + 22, 12, 480, '#7f8ea4');
   }
