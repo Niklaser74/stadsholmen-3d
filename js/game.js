@@ -37,13 +37,15 @@ const DIFFS = [
   { name: 'Mardröm i Gamla stan', dmg: 1.4, hp: 1.25, react: 0.75 },
 ];
 // fienderna är smittade: de går fram och slår. Hundarna är smittade hundar, Z är jätten på Slottsbacken.
+// head = huvudets läge i figuren (förskjutning åt höger och radie, i andelar av figurens höjd).
+// Spelet kan inte titta upp och ned, så huvudskott är ett precisionsskott i sidled mot huvudet.
 // drop = chansen att den tappar ett litet magasin
 const EDEF = {
-  g: { spr: 'g', hp: 45, speed: 0.8, score: 100, burst: 1, rate: 0.5, aim: 0.55, cool: 1.1, react: 0.9, drop: 0.25, melee: true, zombie: true, dmg: [8, 16], reach: 1.25, sound: 'zgroan', die: 'zdie', bite: 'zbite' },
-  m: { spr: 'm', hp: 120, speed: 0.6, score: 250, burst: 1, rate: 0.6, aim: 0.75, cool: 1.4, react: 1.1, drop: 0.25, melee: true, zombie: true, dmg: [14, 26], reach: 1.35, wide: 0.28, sound: 'zgroan', die: 'zdie', bite: 'zbite' },
-  o: { spr: 'o', hp: 30, speed: 2.3, score: 200, burst: 1, rate: 0.35, aim: 0.3, cool: 0.8, react: 0.4, drop: 0.25, melee: true, zombie: true, dmg: [5, 11], reach: 1.15, sound: 'zgroan', die: 'zdie', bite: 'zbite' },
+  g: { spr: 'g', hp: 45, speed: 0.8, score: 100, burst: 1, rate: 0.5, aim: 0.55, cool: 1.1, react: 0.9, drop: 0.25, melee: true, zombie: true, dmg: [8, 16], reach: 1.25, head: [0.07, 0.085], sound: 'zgroan', die: 'zdie', bite: 'zbite' },
+  m: { spr: 'm', hp: 120, speed: 0.6, score: 250, burst: 1, rate: 0.6, aim: 0.75, cool: 1.4, react: 1.1, drop: 0.25, melee: true, zombie: true, dmg: [14, 26], reach: 1.35, wide: 0.28, head: [0.048, 0.11], sound: 'zgroan', die: 'zdie', bite: 'zbite' },
+  o: { spr: 'o', hp: 30, speed: 2.3, score: 200, burst: 1, rate: 0.35, aim: 0.3, cool: 0.8, react: 0.4, drop: 0.25, melee: true, zombie: true, dmg: [5, 11], reach: 1.15, head: [0.145, 0.085], sound: 'zgroan', die: 'zdie', bite: 'zbite' },
   d: { spr: 'd', hp: 18, speed: 3.0, score: 200, burst: 1, rate: 0.3, aim: 0.18, cool: 0.6, react: 0.25, drop: 0, melee: true, zombie: true, sound: 'zdog', bite: 'zdog', die: 'dogdie' },
-  Z: { spr: 'Z', hp: 900, speed: 0.75, score: 5000, burst: 1, rate: 0.7, aim: 0.6, cool: 1.0, react: 0.3, drop: 0, melee: true, zombie: true, boss: true, dmg: [20, 34], reach: 1.6, sound: 'zgroan', die: 'bossdie', bite: 'zbite' },
+  Z: { spr: 'Z', hp: 900, speed: 0.75, score: 5000, burst: 1, rate: 0.7, aim: 0.6, cool: 1.0, react: 0.3, drop: 0, melee: true, zombie: true, boss: true, dmg: [20, 34], reach: 1.6, head: [0.038, 0.12], sound: 'zgroan', die: 'bossdie', bite: 'zbite' },
 };
 // ?bana=N i adressen startar på bana N
 const URLQ = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new Map();
@@ -749,7 +751,7 @@ function playerFire() {
   // träff: närmaste fiende i siktet
   const dx = Math.cos(P.a), dy = Math.sin(P.a), plx = -dy * FOVP, ply = dx * FOVP;
   const invDet = 1 / (plx * dy - dx * ply);
-  let best = null, bestD = 1e9;
+  let best = null, bestD = 1e9, bestOff = 0;
   for (const e of enemies) {
     if (e.state === 'dead' || e.state === 'dying') continue;
     const rx = e.x - P.x, ry = e.y - P.y;
@@ -759,7 +761,7 @@ function playerFire() {
     if (Math.abs(scrX - W / 2) > half + 2) continue;
     if (tY > zbuf[W >> 1] + 0.3 && tY > zbuf[(W >> 1) - 1] + 0.3) continue;
     if (!losClear(P.x, P.y, e.x, e.y)) continue;
-    if (tY < bestD) { bestD = tY; best = e; }
+    if (tY < bestD) { bestD = tY; best = e; bestOff = (W / 2 - scrX) / (VH / tY); }
   }
   if (!best) return;
   const dist = Math.hypot(best.x - P.x, best.y - P.y);
@@ -769,6 +771,14 @@ function playerFire() {
     const hitChance = dist < 4 ? 1 : Math.max(0.35, 1 - (dist - 4) * 0.05);
     if (Math.random() > hitChance) return;
     dmg = dist < 2 ? 18 + Math.random() * 20 : dist < 4 ? 12 + Math.random() * 16 : 7 + Math.random() * 14;
+  }
+  // huvudskott: siktet mitt på huvudet, med skjutvapen och på högst tolv rutors håll
+  const H = ED(best).head;
+  if (P.cur > 0 && H && dist < 12 && Math.abs(bestOff - H[0]) < H[1]) {
+    dmg *= ED(best).boss ? 2 : 3;
+    addScore(50); stats.heads = (stats.heads || 0) + 1;
+    Snd.play('headshot', volTo(best.x, best.y), panTo(best.x, best.y));
+    G.msg = 'Huvudskott!'; G.msgT = 0.9;
   }
   hurtEnemy(best, Math.round(dmg));
 }
