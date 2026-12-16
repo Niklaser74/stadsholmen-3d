@@ -48,10 +48,11 @@ function toU32(c) {
   return u;
 }
 // Markera självlysande pixlar i en rektangel (ljusstyrka över tröskel).
-function markEmissive(u, w, x0, y0, x1, y1, minLum) {
+function markEmissive(u, w, x0, y0, x1, y1, minLum, minSat) {
   for (let y = Math.max(0, y0); y < y1; y++) for (let x = Math.max(0, x0); x < x1; x++) {
     const i = y * w + x, c = u[i]; if ((c >>> 24) < 128) continue;
     const lum = (c & 255) * 0.3 + ((c >> 8) & 255) * 0.55 + ((c >> 16) & 255) * 0.15;
+    if (minSat) { const r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255; if (Math.max(r, g, b) - Math.min(r, g, b) < minSat) continue; }
     if (lum >= minLum) u[i] = ((c & 0x00ffffff) | (254 << 24)) >>> 0;
   }
 }
@@ -179,7 +180,7 @@ const Tex = (() => {
     const win = { ground: [24, 64], mid: [18, tall ? 88 : 74], top: [26, tall ? 88 : 74] };
     for (const k of ['ground', 'mid', 'top']) {
       const [wy, wh] = win[k];
-      if (kind === 'church') { for (const v of [0, 1]) markEmissive(set[k][v], TEX, 38, wy + 6, 90, wy + wh - 1, 70); }
+      if (kind === 'church') { for (const v of [0, 1]) markEmissive(set[k][v], TEX, 38, wy - 10, 90, wy + wh - 1, 70, 45); }
       else markEmissive(set[k][1], TEX, 38, wy + 2, 90, wy + wh - 2, 150);
     }
     return set;
