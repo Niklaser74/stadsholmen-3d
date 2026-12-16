@@ -30,6 +30,14 @@ python -m http.server 8743 --bind 127.0.0.1
 | M | Musik av/på |
 | Esc / P | Paus |
 
+## Publicering
+
+Skripten i `index.html` har en versionsparameter (`?v=`). Den gör att webbläsare inte blandar gamla och nya filer ur cachen efter en publicering. Kör det här före commit när något i `js/` har ändrats:
+
+```
+node tools/bump-version.js
+```
+
 ## Banvalidering
 
 ```
