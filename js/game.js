@@ -9,6 +9,10 @@ const FOVP = 0.66, TALL = 3, LMR = 4, TAU = Math.PI * 2;
 let W = 0, VH = 0, HUDH = 0, H = 0, HALF = 0, img = null, buf = null, zbuf = null, colSky = null, clipD = null, clipY = null, finS = null, finE = null, linS = null, linE = null;
 let spanS = 0, spanE = 0;
 let qIdx = 1;
+// pekskärm: sätts av js/touch.js
+const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
+const TOUCH = { fwd: 0, str: 0, run: false, fire: false };
+const OK_TXT = IS_TOUCH ? 'Tryck på skärmen' : 'Tryck Enter';
 
 function setQuality(i) {
   qIdx = i; W = QUALITY[i].w; VH = Math.round(W * 9 / 16); HALF = VH / 2;
@@ -669,10 +673,10 @@ const keys = {};
 let mouseFire = false, mouseDX = 0, pointerLocked = false;
 function down(...codes) { return codes.some(c => keys[c]); }
 function updatePlayer(dt) {
-  const run = down('ShiftLeft', 'ShiftRight');
+  const run = down('ShiftLeft', 'ShiftRight') || TOUCH.run;
   const strafeMod = down('AltLeft', 'AltRight');
-  let fwd = (down('ArrowUp', 'KeyW') ? 1 : 0) - (down('ArrowDown', 'KeyS') ? 1 : 0);
-  let str = (down('KeyD', 'Period') ? 1 : 0) - (down('KeyA', 'Comma') ? 1 : 0);
+  let fwd = (down('ArrowUp', 'KeyW') ? 1 : 0) - (down('ArrowDown', 'KeyS') ? 1 : 0) + TOUCH.fwd;
+  let str = (down('KeyD', 'Period') ? 1 : 0) - (down('KeyA', 'Comma') ? 1 : 0) + TOUCH.str;
   let turn = (down('ArrowRight') ? 1 : 0) - (down('ArrowLeft') ? 1 : 0);
   if (strafeMod) { str += turn; turn = 0; }
   P.a += turn * (run ? 3.4 : 2.5) * dt + mouseDX * 0.0024; mouseDX = 0;
@@ -690,7 +694,7 @@ function updatePlayer(dt) {
   } else P.moving = Math.max(0, P.moving - dt * 4);
   // vapen
   P.atkT += dt;
-  const fireDown = down('ControlLeft', 'ControlRight', 'KeyF') || mouseFire;
+  const fireDown = down('ControlLeft', 'ControlRight', 'KeyF') || mouseFire || TOUCH.fire;
   const W0 = WEP[P.cur];
   if (fireDown && P.atkT >= W0.rate && (W0.auto || !P.fireHeld)) playerFire();
   P.fireHeld = fireDown;
@@ -1085,7 +1089,7 @@ function nextLevel() {
 }
 function menuItems() {
   if (G.mode === 'title') return ['Nytt spel', 'Kontroller', `Grafik: ${QUALITY[qIdx].name}`, `Musik: ${Snd.musicOn ? 'På' : 'Av'}`, 'Om spelet'];
-  if (G.mode === 'diff') return DIFFS.map(d => d.name);
+  if (G.mode === 'diff') return IS_TOUCH ? DIFFS.map(d => d.name).concat('Tillbaka') : DIFFS.map(d => d.name);
   if (G.mode === 'paused') return ['Fortsätt', `Grafik: ${QUALITY[qIdx].name}`, `Musik: ${Snd.musicOn ? 'På' : 'Av'}`, 'Avsluta till huvudmenyn'];
   return [];
 }
@@ -1098,7 +1102,7 @@ function menuSelect() {
     else if (it.startsWith('Grafik')) setQuality((qIdx + 1) % QUALITY.length);
     else if (it.startsWith('Musik')) Snd.toggleMusic();
     else if (it === 'Om spelet') G.mode = 'about';
-  } else if (G.mode === 'diff') { G.diff = G.menu; startGame(); }
+  } else if (G.mode === 'diff') { if (G.menu >= DIFFS.length) { G.mode = 'title'; G.menu = 0; } else { G.diff = G.menu; startGame(); } }
   else if (G.mode === 'paused') {
     if (it === 'Fortsätt') { G.mode = G.pauseFrom === 'briefing' ? 'briefing' : 'play'; G.pauseFrom = null; }
     else if (it.startsWith('Grafik')) setQuality((qIdx + 1) % QUALITY.length);
@@ -1153,11 +1157,16 @@ function drawMenu() {
       }
       textCenter(it, y, sel ? 19 : 17, sel ? '#ffffff' : '#9fb0c8', sel ? 800 : 600);
     });
-    textCenter('↑ ↓ välj   ·   Enter bekräfta   ·   Esc tillbaka', 372, 11, '#7f8ea4', 500);
+    textCenter(IS_TOUCH ? 'Tryck på ett val' : '↑ ↓ välj   ·   Enter bekräfta   ·   Esc tillbaka', 372, 11, '#7f8ea4', 500);
   }
   if (G.mode === 'help') {
     textCenter('KONTROLLER', 60, 24, '#ffe8c8', 900);
-    const rows = [
+    const rows = IS_TOUCH ? [
+      ['Vänster sida', 'Styrspak: gå och sidsteg (längst ut = spring)'], ['Höger sida', 'Dra för att vrida'],
+      ['Skjut-knappen', 'Skjut (dra på den för att sikta samtidigt)'], ['Öppna', 'Öppna dörr, skjut lönnvägg, dra spaken'],
+      ['Vapen', 'Byt vapen'], ['Karta', 'Karta'], ['II', 'Paus'], ['', ''],
+      ['Tangentbord', 'Fungerar också om ett är anslutet'],
+    ] : [
       ['Piltangenter ↑ ↓ / W S', 'Gå framåt / bakåt'], ['Piltangenter ← →', 'Vrid'], ['A D  eller  Alt + ← →', 'Sidsteg'],
       ['F  /  vänster musknapp  /  Ctrl', 'Skjut'], ['Mellanslag  /  E', 'Öppna dörr, skjut lönnvägg, dra spaken'],
       ['Shift', 'Spring'], ['1 – 4  /  mushjul', 'Byt vapen'], ['Tab', 'Karta'], ['Klicka i spelet', 'Musstyrning (Esc släpper)'],
@@ -1169,13 +1178,13 @@ function drawMenu() {
       ctx.font = `700 ${Math.round(13 * s)}px ${FONT}`; ctx.fillStyle = '#ffd890'; ctx.textAlign = 'right'; ctx.fillText(k, W / 2 - 12 * s, y);
       ctx.font = `500 ${Math.round(13 * s)}px ${FONT}`; ctx.fillStyle = '#d8e0ec'; ctx.textAlign = 'left'; ctx.fillText(v, W / 2 + 12 * s, y);
     });
-    textCenter('Tips: Ctrl + W stänger fliken i webbläsaren. Skjut med F eller musen om du går med WASD.', 372, 11, '#e0a070', 600);
+    if (!IS_TOUCH) textCenter('Tips: Ctrl + W stänger fliken i webbläsaren. Skjut med F eller musen om du går med WASD.', 372, 11, '#e0a070', 600);
   }
   if (G.mode === 'about') {
     textCenter('OM SPELET', 70, 24, '#ffe8c8', 900);
     let y = wrapText('Stadsholmen 3D är ett fristående spel i stil med 90-talets korridorskjutare. Grafik, banor, ljud och musik är gjorda från grunden och genereras i webbläsaren.', 110, 13, 480);
     y = wrapText('Den högerextrema terrorcellen Järnkorpen planerar ett attentat. Du är insatsoperatör och skickas in i Gamla stan en snöig decembernatt. Cellen och dess symbol är påhittade.', y + 14, 13, 480);
-    wrapText('Tryck Enter eller Esc för att gå tillbaka.', y + 22, 12, 480, '#7f8ea4');
+    wrapText(IS_TOUCH ? 'Tryck för att gå tillbaka.' : 'Tryck Enter eller Esc för att gå tillbaka.', y + 22, 12, 480, '#7f8ea4');
   }
   if (G.mode === 'briefing') {
     ctx.fillStyle = 'rgba(4,6,12,0.85)'; ctx.fillRect(0, 0, W, H);
@@ -1183,21 +1192,21 @@ function drawMenu() {
     textCenter(M.L.name, 150, 40, '#ffe8c8', 900);
     const y = wrapText(M.L.brief, 195, 14, 460);
     textCenter(`Svårighetsgrad: ${DIFFS[G.diff].name}`, y + 22, 12, '#9fb0c8', 600);
-    if (G.modeT % 1 < 0.7) textCenter('Tryck Enter för att börja', y + 60, 15, '#ffffff', 700);
+    if (G.modeT % 1 < 0.7) textCenter(IS_TOUCH ? 'Tryck för att börja' : 'Tryck Enter för att börja', y + 60, 15, '#ffffff', 700);
   }
   if (G.mode === 'tally') drawTally();
   if (G.mode === 'gameover') {
     ctx.fillStyle = 'rgba(40,0,0,0.75)'; ctx.fillRect(0, 0, W, H);
     textCenter('UPPDRAGET MISSLYCKADES', 170, 30, '#ff8070', 900);
     textCenter(`Poäng: ${G.score}`, 215, 18, '#ffe8c8', 700);
-    if (G.modeT > 1 && G.modeT % 1 < 0.7) textCenter('Tryck Enter', 280, 14, '#fff', 600);
+    if (G.modeT > 1 && G.modeT % 1 < 0.7) textCenter(OK_TXT, 280, 14, '#fff', 600);
   }
   if (G.mode === 'victory') {
     ctx.fillStyle = 'rgba(4,8,16,0.85)'; ctx.fillRect(0, 0, W, H);
     textCenter('UPPDRAGET SLUTFÖRT', 120, 32, '#ffe8c8', 900);
     const y = wrapText('Korpen är oskadliggjord och Järnkorpens nätverk kartlagt med bevisen du samlade in. Attentatet stoppades. Över Gamla stan har det slutat snöa, och de första tunnelbanetågen går över Söderström.', 165, 14, 470);
     textCenter(`Slutpoäng: ${G.score}`, y + 30, 22, '#ffd060', 800);
-    if (G.modeT > 1.5 && G.modeT % 1 < 0.7) textCenter('Tryck Enter', y + 75, 14, '#fff', 600);
+    if (G.modeT > 1.5 && G.modeT % 1 < 0.7) textCenter(OK_TXT, y + 75, 14, '#fff', 600);
   }
 }
 function drawTally() {
@@ -1217,7 +1226,7 @@ function drawTally() {
     ctx.textAlign = 'left'; ctx.fillStyle = '#ffd890'; ctx.fillText(v, W / 2 + 10 * s, y);
   });
   if (done && !T.added) { T.added = true; addScore(T.bonus); }
-  if (done && G.modeT % 1 < 0.7) textCenter('Tryck Enter', 360, 14, '#fff', 600);
+  if (done && G.modeT % 1 < 0.7) textCenter(OK_TXT, 360, 14, '#fff', 600);
   T.done = done;
 }
 
@@ -1284,7 +1293,7 @@ addEventListener('beforeunload', e => { if (G.hasGame) { e.preventDefault(); e.r
 
 // ---------- Start ----------
 function boot() {
-  setQuality(1);
+  setQuality(IS_TOUCH ? 0 : 1);
   ctx.fillStyle = '#05080d'; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = '#c8d8f0'; ctx.font = `700 20px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('Bygger Gamla stan…', W / 2, H / 2);
   setTimeout(() => {
