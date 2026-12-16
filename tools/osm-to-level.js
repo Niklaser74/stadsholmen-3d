@@ -15,6 +15,8 @@
 //   --seed N           slumpfrö (samma frö + samma data = samma bana)
 //   --synth auto|on|off  hitta på villor i bostadskvarter som saknar byggnader i OSM (standard auto)
 //   --ms               komplettera med Microsofts maskinritade huskonturer (ODbL) där OSM saknar hus
+//   --wood P           andel villor som blir trähus (V faluröd, E gul), standard 0.5; resten blir stenhus
+//   --storeys N        våningar på fasader mot gatan, standard 2 (Gamla stan-banorna har 3)
 //   --min-house M      förstora små hus kring sin mittpunkt till minst M meter i sida (högst dubbla
 //                      storleken), så att villor får plats med ett rum innanför väggarna
 //   --out FIL          skriv banan som JSON (går att köra med tools/check-levels.js FIL)
@@ -47,6 +49,8 @@ function parseArgs(argv) {
     else if (k === '--seed') a.seed = +v();
     else if (k === '--synth') a.synth = v();
     else if (k === '--ms') a.ms = true;
+    else if (k === '--wood') a.wood = +v();
+    else if (k === '--storeys') a.storeys = +v();
     else if (k === '--min-house') a.minHouse = +v();
     else if (k === '--out') a.out = v();
     else if (k === '--js') a.js = true;
@@ -400,11 +404,26 @@ function generate(raw, opt, debug = {}) {
     else if (['industrial', 'warehouse', 'factory', 'commercial', 'retail'].includes(t)) b.wall = 'B';
     else if (['shed', 'barn', 'farm_auxiliary', 'garage', 'garages', 'stable', 'cabin'].includes(t)) b.wall = 'R';
     else if (['castle', 'palace', 'public', 'civic', 'school', 'townhall'].includes(t)) b.wall = R.pick(['P', 'G']);
-    else b.wall = R.pick(['R', 'R', 'R', 'Y', 'P', '#']); // faluröda trähus är vanligast
+    else b.wall = R.pick(['R', 'R', 'R', 'Y', 'P', '#']);
   });
 
   const rasterStr = () => { const raster = []; for (let y = 0; y < h; y++) { let r = ''; for (let x = 0; x < w; x++) { const i = I(x, y); r += kind[i] === ROAD ? '=' : kind[i] === BLD ? (buildings[bid[i]].synth ? 'h' : buildings[bid[i]].ms ? 'M' : 'H') : kind[i] === WATER ? '~' : kind[i] === WOOD ? 't' : land[i] ? '_' : ' '; } raster.push(String(y).padStart(2) + ' ' + r); } return raster.join('\n'); };
   debug.raster = rasterStr;
+
+  // trähus: villor och uthus blir slumpvis trähus, små hus oftare än stora. Eget slumpfrö,
+  // så att dörrar, fiender och föremål hamnar likadant oavsett andel trähus.
+  {
+    const RW = rng(opt.seed * 7919 + 17), share = opt.wood === undefined ? 0.5 : opt.wood;
+    buildings.forEach(b => {
+      const t = b.tags.building, roll = RW(), colour = RW();
+      if (!share || b.wall === 'C' || b.wall === 'G' || b.wall === 'B' || b.wall === '#' && ['train_station', 'transportation'].includes(t)) return;
+      const villa = ['house', 'detached', 'semidetached_house', 'residential', 'yes', 'bungalow', 'cabin', 'farm', 'terrace'].includes(t);
+      const outhouse = ['shed', 'barn', 'farm_auxiliary', 'garage', 'garages', 'stable'].includes(t);
+      if (!villa && !outhouse) return;
+      const p = outhouse ? Math.min(1, share * 1.6) : b.cells.length <= 20 ? Math.min(1, share * 1.2) : share * 0.8;
+      if (roll < p) b.wall = outhouse || colour < 0.7 ? 'V' : 'E';
+    });
+  }
 
   // ---------- teckenrutnät ----------
   const FILL = opt.fill || 'B';
@@ -678,7 +697,7 @@ function generate(raw, opt, debug = {}) {
   const L = {
     name: opt.name, title: opt.title, w, h, fill: FILL,
     brief: `Järnkorpen har ett gömställe i ${opt.name}. Hitta det röda nyckelkortet och slå av spaken i det inre rummet.`,
-    outFloor: 'cobbleSnow', inFloor: 'planks', inCeil: 'beams', snow: true, par: Math.round((90 + nEn * 6) / 10) * 10,
+    tall: opt.storeys || 2, outFloor: 'cobbleSnow', inFloor: 'planks', inCeil: 'beams', snow: true, par: Math.round((90 + nEn * 6) / 10) * 10,
     fog: [14, 18, 34], fogD: 0.07, ambOut: [70, 78, 112], ambIn: [62, 56, 50],
     ops: [...ops, ...entOps],
   };
@@ -720,7 +739,7 @@ function levelToJs(L, meta) {
     // ${meta}
     name: ${q(L.name)}, title: ${q(L.title)}, w: ${L.w}, h: ${L.h}, fill: ${q(L.fill)},
     brief: ${q(L.brief)},
-    outFloor: ${q(L.outFloor)}, inFloor: ${q(L.inFloor)}, inCeil: ${q(L.inCeil)}, snow: ${L.snow}, par: ${L.par},
+    tall: ${L.tall}, outFloor: ${q(L.outFloor)}, inFloor: ${q(L.inFloor)}, inCeil: ${q(L.inCeil)}, snow: ${L.snow}, par: ${L.par},
     fog: [${L.fog}], fogD: ${L.fogD}, ambOut: [${L.ambOut}], ambIn: [${L.ambIn}],
     ops: [
 ${lines.join('\n')}

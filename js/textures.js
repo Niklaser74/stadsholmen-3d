@@ -167,6 +167,55 @@ const Tex = (() => {
     g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(wx - 10, wy + wh + 8, ww + 20, 3);
     return c;
   }
+  // Trähus: stående lockpanel, vita foder kring fönstren, vit takfotsbräda och låg sockel.
+  function woodFacade(base, seed, story, lit) {
+    const c = mkCanvas(TEX, TEX), g = c.getContext('2d');
+    g.fillStyle = rgb(base); g.fillRect(0, 0, TEX, TEX);
+    grain(c, seed, 10, 26, true);
+    const r = makeRng(seed * 5 + 3);
+    // lockpanel: breda bräder med smala lock var 16:e pixel
+    for (let x = 0; x < TEX; x += 16) {
+      const k = (r() - 0.5) * 14;
+      g.fillStyle = rgb(base, k); g.fillRect(x + 4, 0, 12, TEX);
+      g.fillStyle = rgb(base, 18); g.fillRect(x, 0, 4, TEX);
+      g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(x + 4, 0, 1, TEX);
+      g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(x, 0, 1, TEX);
+    }
+    // ådring
+    g.fillStyle = 'rgba(0,0,0,0.07)';
+    for (let i = 0; i < 40; i++) g.fillRect((r() * TEX) | 0, (r() * TEX) | 0, 1, 6 + r() * 18);
+    if (story === 'top') {
+      g.fillStyle = '#e9e5dc'; g.fillRect(0, 0, TEX, 10);
+      g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(0, 10, TEX, 4);
+      g.fillStyle = 'rgba(0,0,0,0.2)'; g.fillRect(0, 14, TEX, 3);
+    }
+    if (story === 'ground') {
+      g.fillStyle = '#5f5d59'; g.fillRect(0, 114, TEX, 14);
+      g.fillStyle = 'rgba(255,255,255,0.1)'; g.fillRect(0, 114, TEX, 2);
+      g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, 111, TEX, 3);
+    }
+    const wx = 36, ww = 56, wy = story === 'ground' ? 26 : 30, wh = story === 'ground' ? 62 : 60;
+    g.fillStyle = '#e9e5dc'; g.fillRect(wx - 9, wy - 10, ww + 18, wh + 18);         // foder
+    g.fillStyle = '#d4cfc3'; g.fillRect(wx - 12, wy - 14, ww + 24, 5);               // överstycke
+    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(wx - 12, wy - 9, ww + 24, 2);
+    g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+    let gl;
+    if (lit) { gl = g.createLinearGradient(0, wy, 0, wy + wh); gl.addColorStop(0, '#ffe2a0'); gl.addColorStop(1, '#e8902e'); }
+    else { gl = g.createLinearGradient(wx, wy, wx + ww, wy + wh); gl.addColorStop(0, '#2a3650'); gl.addColorStop(0.5, '#121a28'); gl.addColorStop(1, '#0a0e16'); }
+    g.fillStyle = gl; g.fillRect(wx, wy, ww, wh);
+    if (lit) { g.fillStyle = 'rgba(230,230,220,0.35)'; g.fillRect(wx, wy, ww, 10); }
+    g.strokeStyle = '#f2eee6'; g.lineWidth = 4; g.strokeRect(wx + 2, wy + 2, ww - 4, wh - 4);
+    g.fillStyle = '#f2eee6'; g.fillRect(wx + ww / 2 - 2, wy, 4, wh); g.fillRect(wx, wy + Math.round(wh * 0.5), ww, 3);
+    g.fillStyle = '#e9e5dc'; g.fillRect(wx - 12, wy + wh + 6, ww + 24, 4);           // fönsterbleck
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(wx - 12, wy + wh + 10, ww + 24, 2);
+    return c;
+  }
+  function woodSet(base, seed) {
+    const mk = (story, lit, s) => toU32(woodFacade(base, s, story, lit));
+    const set = { ground: [mk('ground', false, seed), mk('ground', true, seed + 1)], mid: [mk('mid', false, seed + 2), mk('mid', true, seed + 3)], top: [mk('top', false, seed + 4), mk('top', true, seed + 5)] };
+    for (const k of ['ground', 'mid', 'top']) { const wy = k === 'ground' ? 26 : 30, wh = k === 'ground' ? 62 : 60; markEmissive(set[k][1], TEX, 38, wy + 12, 90, wy + wh - 2, 150); }
+    return set;
+  }
   function facadeSet(base, seed, kind) {
     const mk = (story, lit, s) => facade(base, s, story, lit, kind);
     const set = {
@@ -441,7 +490,8 @@ const Tex = (() => {
   }
 
   T.init = () => {
-    // väggtyper: 1 '#' ockra, 2 'R' röd, 3 'Y' gul, 4 'P' ljus, 5 'C' kyrka, 6 'G' slott, 7 'B' tegel, 8 'X' utgång
+    // väggtyper: 1 '#' ockra, 2 'R' röd, 3 'Y' gul, 4 'P' ljus, 5 'C' kyrka, 6 'G' slott, 7 'B' tegel, 8 'X' utgång,
+    //            9 'V' faluröd trävilla, 10 'E' gul trävilla
     T.facade = [];
     T.facade[1] = facadeSet([196, 138, 62], 11, 'facade');
     T.facade[2] = facadeSet([152, 64, 46], 21, 'facade');
@@ -454,6 +504,8 @@ const Tex = (() => {
     T.facade[7] = { ground: [brick, brick2], mid: [brick, brick2], top: [brick, brick2] };
     const ex = exitTex();
     T.facade[8] = { ground: [ex, ex], mid: [ex, ex], top: [ex, ex] };
+    T.facade[9] = woodSet([128, 40, 32], 91);
+    T.facade[10] = woodSet([206, 168, 86], 101);
     const roomA = roomTex(2, [210, 200, 178], [92, 60, 36]);
     const roomB = roomTex(3, [176, 186, 170], [70, 50, 34]);
     const roomC = roomTex(4, [196, 170, 150], [84, 54, 34]);
@@ -461,6 +513,7 @@ const Tex = (() => {
     T.interior = [];
     T.interior[1] = [roomA, roomB]; T.interior[2] = [roomC, roomA]; T.interior[3] = [roomB, roomC]; T.interior[4] = [roomA, roomC];
     T.interior[5] = [roomA, roomB]; T.interior[6] = [pal, palaceTex(6)]; T.interior[7] = [brick, brick2]; T.interior[8] = [ex, ex];
+    T.interior[9] = [roomB, roomA]; T.interior[10] = [roomA, roomC];
     T.door = [doorTex(0), doorTex(1), doorTex(2)];
     T.jamb = jambTex();
     T.floors = {

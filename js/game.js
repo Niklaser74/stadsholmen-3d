@@ -296,7 +296,7 @@ function renderWalls(px, py, dx, dy, plx, ply) {
         const li = side === 0 ? lightAt(hx - stepX * 0.1, hy) : lightAt(hx, hy - stepY * 0.1);
         const sideMul = side ? 0.8 : 1;
         const jamb = M.door[prevIdx] >= 0;
-        const hw = indoor ? 1 : (M.tall[idx] ? TALL : 1);
+        const hw = indoor ? 1 : (M.tall[idx] ? (M.L.tall || TALL) : 1);
         const mode = jamb ? 2 : (indoor ? 3 : 0);
         wallSpan(x, dist, 0, hw, clip, mode, wt, idx, u, li, sideMul, indoor); finS[x] = spanS; finE[x] = spanE;
         hitDone = true; break;
@@ -314,7 +314,7 @@ function renderWalls(px, py, dx, dy, plx, ply) {
           else if (mapX > 0 && M.wall[idx - 1]) lt = M.wall[idx - 1]; else if (mapX < w - 1 && M.wall[idx + 1]) lt = M.wall[idx + 1];
           if (!lt) lt = 1;
           const li = side === 0 ? lightAt(hx - stepX * 0.1, hy) : lightAt(hx, hy - stepY * 0.1);
-          wallSpan(x, dist, 1, TALL, clip, 0, lt, idx, u, li, side ? 0.8 : 1, 0);
+          wallSpan(x, dist, 1, M.L.tall || TALL, clip, 0, lt, idx, u, li, side ? 0.8 : 1, 0);
           if (linE[x] === 0) { linS[x] = spanS; linE[x] = spanE; }
         }
         const ct = HALF - lh * 0.5;
@@ -548,7 +548,7 @@ function drawAutomap() {
   const cell = Math.floor(Math.min((W - 40) / M.w, (VH - 40) / M.h));
   const ox = (W - cell * M.w) / 2, oy = (VH - cell * M.h) / 2;
   ctx.fillStyle = 'rgba(4,8,14,0.82)'; ctx.fillRect(0, 0, W, VH);
-  const cols = ['', '#c48a3e', '#98402e', '#d6b054', '#d6c6a8', '#cab084', '#b49668', '#84402e', '#30c060'];
+  const cols = ['', '#c48a3e', '#98402e', '#d6b054', '#d6c6a8', '#cab084', '#b49668', '#84402e', '#30c060', '#80281f', '#cea856'];
   for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) {
     const i = y * M.w + x; if (!M.seen[i]) continue;
     if (M.wall[i]) ctx.fillStyle = cols[M.wall[i]];
