@@ -43,6 +43,18 @@ const EDEF = {
   d: { spr: 'd', hp: 10, speed: 3.3, score: 200, burst: 1, rate: 0.3, aim: 0.18, cool: 0.6, react: 0.25, drop: false, melee: true, sound: 'dog' },
   Z: { spr: 'Z', hp: 900, speed: 1.1, score: 5000, burst: 10, rate: 0.085, aim: 0.5, cool: 1.1, react: 0.3, drop: false, acc: 0.75, boss: true, sound: 'alert' },
 };
+// zombieprov: ?zombie i adressen (eller zombies: true i en bana) gör fienderna till zombier som går
+// fram och slår i stället för att skjuta. ?bana=N startar på bana N. Hundar och bossen är oförändrade.
+const URLQ = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new Map();
+const ZOMBIE_URL = URLQ.has('zombie');
+const ZDEF = {
+  g: { spr: 'g', hp: 45, speed: 0.8, score: 100, burst: 1, rate: 0.5, aim: 0.55, cool: 1.1, react: 0.9, drop: false, melee: true, dmg: [8, 16], reach: 1.25, sound: 'zgroan', die: 'zdie', bite: 'zbite' },
+  m: { spr: 'm', hp: 120, speed: 0.6, score: 250, burst: 1, rate: 0.6, aim: 0.75, cool: 1.4, react: 1.1, drop: false, melee: true, dmg: [14, 26], reach: 1.35, wide: 0.28, sound: 'zgroan', die: 'zdie', bite: 'zbite' },
+  o: { spr: 'o', hp: 30, speed: 2.3, score: 200, burst: 1, rate: 0.35, aim: 0.3, cool: 0.8, react: 0.4, drop: false, melee: true, dmg: [5, 11], reach: 1.15, sound: 'zgroan', die: 'zdie', bite: 'zbite' },
+};
+const zombieOn = () => ZOMBIE_URL || !!(M && M.L && M.L.zombies);
+const edefOf = t => (zombieOn() && ZDEF[t]) || EDEF[t];
+const ED = e => edefOf(e.t);
 const ENEMY_CHARS = { g: ['g', 'stand'], h: ['g', 'patrol'], m: ['m', 'stand'], n: ['m', 'patrol'], d: ['d', 'patrol'], o: ['o', 'stand'], Z: ['Z', 'stand'] };
 const STATIC_CHARS = 'LHWTOFKJIUQ', BLOCKERS = 'LWTOFKJIU';
 const PICKUP_CHARS = 'fxcwkeulsj34';
@@ -95,7 +107,7 @@ function loadLevel(i) {
       doors.push({ x, y, idx, vert: isW(x, y - 1) && isW(x, y + 1), lock: ch === 'D' ? 0 : +ch, open: 0, state: 0, timer: 0 });
     } else if ('^>v<'.includes(ch)) start = [x, y, { '^': -Math.PI / 2, '>': 0, 'v': Math.PI / 2, '<': Math.PI }[ch]];
     else if (ch in ENEMY_CHARS) {
-      const [t, st] = ENEMY_CHARS[ch], D = EDEF[t];
+      const [t, st] = ENEMY_CHARS[ch], D = edefOf(t);
       enemies.push({ t, x: x + 0.5, y: y + 0.5, hp: Math.round(D.hp * DIFFS[G.diff].hp), state: st, st: 0, anim: Math.random(), facing: 0,
         dx: 0, dy: 0, tx: -1, ty: -1, look: Math.random() * 0.2, cool: 0, phase: 'aim', shots: 0, moving: false, seen: false });
       stats.killsT++;
@@ -362,10 +374,10 @@ function renderWalls(px, py, dx, dy, plx, ply) {
 }
 
 function enemyTex(e) {
-  const S = Spr.enemy[EDEF[e.t].spr];
+  const D = ED(e), S = (zombieOn() && Spr.zombie && Spr.zombie[D.spr]) || Spr.enemy[D.spr];
   switch (e.state) {
     case 'dead': return S.dead;
-    case 'dying': return S.die[Math.min(2, (e.st / (EDEF[e.t].boss ? 0.4 : 0.15)) | 0)];
+    case 'dying': return S.die[Math.min(2, (e.st / (D.boss ? 0.4 : 0.15)) | 0)];
     case 'pain': return S.pain;
     case 'attack': return e.phase === 'fire' ? S.fire : S.aim;
     case 'stand': case 'react': return S.stand;
@@ -750,7 +762,7 @@ function playerFire() {
     const rx = e.x - P.x, ry = e.y - P.y;
     const tX = invDet * (dy * rx - dx * ry), tY = invDet * (-ply * rx + plx * ry);
     if (tY <= 0.1) continue;
-    const scrX = (W / 2) * (1 + tX / tY), half = (VH / tY) * (EDEF[e.t].boss ? 0.3 : 0.22);
+    const scrX = (W / 2) * (1 + tX / tY), half = (VH / tY) * (ED(e).boss ? 0.3 : ED(e).wide || 0.22);
     if (Math.abs(scrX - W / 2) > half + 2) continue;
     if (tY > zbuf[W >> 1] + 0.3 && tY > zbuf[(W >> 1) - 1] + 0.3) continue;
     if (!losClear(P.x, P.y, e.x, e.y)) continue;
@@ -835,7 +847,7 @@ function playerDies(src) {
 // ---------- Fiender ----------
 function alertEnemy(e) {
   if (e.state !== 'stand' && e.state !== 'patrol') return;
-  const D = EDEF[e.t];
+  const D = ED(e);
   e.state = 'react'; e.st = D.react * DIFFS[G.diff].react * (0.5 + Math.random() * 0.6);
   Snd.play(D.sound, volTo(e.x, e.y), panTo(e.x, e.y));
 }
@@ -848,11 +860,11 @@ function canSee(e, dist, dx, dy) {
   return losClear(e.x, e.y, P.x, P.y);
 }
 function hurtEnemy(e, dmg) {
-  const D = EDEF[e.t];
+  const D = ED(e);
   e.hp -= dmg;
   if (e.hp <= 0) {
     e.state = 'dying'; e.st = 0; stats.kills++; addScore(D.score);
-    Snd.play(D.boss ? 'bossdie' : (e.t === 'd' ? 'dogdie' : 'edie'), volTo(e.x, e.y), panTo(e.x, e.y));
+    Snd.play(D.die || (D.boss ? 'bossdie' : (e.t === 'd' ? 'dogdie' : 'edie')), volTo(e.x, e.y), panTo(e.x, e.y));
     if (D.drop) things.push({ kind: 'pickup', ch: 'c', x: e.x, y: e.y, taken: false, small: true });
     if (D.boss) message('Korpen är stoppad! Ta dig till utgången.');
     return;
@@ -944,8 +956,9 @@ function chase(e, dt, D, dist) {
 function enemyShoot(e, D) {
   const dist = Math.hypot(P.x - e.x, P.y - e.y);
   if (D.melee) {
-    Snd.play('dog', volTo(e.x, e.y), panTo(e.x, e.y));
-    if (dist < 1.3 && Math.random() < 0.75) hurtPlayer(4 + Math.random() * 12, e);
+    Snd.play(D.bite || 'dog', volTo(e.x, e.y), panTo(e.x, e.y));
+    const [d0, d1] = D.dmg || [4, 16];
+    if (dist < (D.reach || 1.3) && Math.random() < 0.75) hurtPlayer(d0 + Math.random() * (d1 - d0), e);
     return;
   }
   Snd.play('eshot', volTo(e.x, e.y), panTo(e.x, e.y));
@@ -957,7 +970,7 @@ function enemyShoot(e, D) {
   hurtPlayer(D.boss ? dmg * 0.7 : dmg, e);
 }
 function updateEnemy(e, dt) {
-  const D = EDEF[e.t];
+  const D = ED(e);
   e.anim += dt;
   if (e.state === 'dead') return;
   if (e.state === 'dying') { e.st += dt; if (e.st >= (D.boss ? 1.2 : 0.45)) e.state = 'dead'; return; }
@@ -966,7 +979,7 @@ function updateEnemy(e, dt) {
   const dx = P.x - e.x, dy = P.y - e.y, dist = Math.hypot(dx, dy);
   if (e.state === 'stand' || e.state === 'patrol') {
     e.look -= dt;
-    if (e.look <= 0) { e.look = 0.15; if (canSee(e, dist, dx, dy)) { alertEnemy(e); return; } }
+    if (e.look <= 0) { e.look = 0.15; if (canSee(e, dist, dx, dy) || (D.die === 'zdie' && dist < 4 && losClear(e.x, e.y, P.x, P.y))) { alertEnemy(e); return; } }
     if (e.state === 'patrol') patrol(e, dt, D);
     return;
   }
@@ -983,6 +996,7 @@ function updateEnemy(e, dt) {
   }
   // jakt
   e.cool -= dt;
+  if (D.die === 'zdie') { e.groan = (e.groan === undefined ? Math.random() * 4 : e.groan) - dt; if (e.groan <= 0) { e.groan = 3 + Math.random() * 5; Snd.play('zgroan', volTo(e.x, e.y) * 0.8, panTo(e.x, e.y)); } }
   if (D.melee) {
     if (dist < 1.1 && e.cool <= 0) { e.state = 'attack'; e.phase = 'aim'; e.st = D.aim; e.shots = 1; return; }
   } else if (e.cool <= 0 && dist < 24) {
@@ -1084,15 +1098,16 @@ function afterDeath() {
 // ---------- Menyer och skärmar ----------
 function startGame() {
   G.score = 0; G.lives = 3; G.nextLife = 40000; G.level = 0; G.hasGame = true;
+  const startAt = parseInt(URLQ.get('bana'), 10); if (startAt >= 1 && startAt <= LEVELS.length) G.level = startAt - 1;
   P = newPlayer();
   G.mode = 'briefing'; G.modeT = 0;
-  loadLevel(0);
+  loadLevel(G.level);
   Snd.startMusic(0);
 }
 function beginLevel() {
   G.mode = 'play'; G.modeT = 0; G.showMap = false; G.pauseFrom = null;
   P.a = M.startA; G.levelScore = G.score; G.levelNextLife = G.nextLife;
-  message(`${M.L.title}: ${M.L.name}`);
+  message(`${M.L.title}: ${M.L.name}${zombieOn() ? ' (zombieprov)' : ''}`);
 }
 function nextLevel() {
   if (G.level + 1 >= LEVELS.length) { G.mode = 'victory'; G.modeT = 0; G.hasGame = false; return; }

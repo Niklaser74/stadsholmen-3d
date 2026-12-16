@@ -153,6 +153,67 @@ const Spr = (() => {
     g.restore();
   }
 
+  // ---------- Zombie ----------
+  // civila kläder i trasor, gråblek hud, framåtlutad. Armarna sträcks fram när den går och slår.
+  function zombie(g, o, pose, f) {
+    const walk = pose === 'walk', bite = pose === 'aim' || pose === 'fire';
+    const ph = walk ? [0, 1, 0, -1][f] : 0;
+    g.save();
+    if (o.wide) { g.translate(64, 124); g.scale(o.wide, 1); g.translate(-64, -124); }
+    // lutning: framåt och åt sidan, mer när den släpar sig fram
+    g.translate(64, 124); g.rotate((o.lean || 0.06) * (walk ? (ph >= 0 ? 1 : 0.6) : 1) + (pose === 'pain' ? -0.12 : 0)); g.translate(-64, -124);
+    // ben: det ena släpar
+    const lf = 57 + ph * 6, rf = 71 - ph * 3;
+    limb(g, 59, 84, lf, 117, 11, o.pants);
+    limb(g, 69, 84, rf + 3, 118, 11, o.pants);
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(58, 100, 4, 6); // reva
+    ell(g, lf - 1, 120, 7.5, 4, o.shoes); ell(g, rf + 4, 121, 7.5, 4, o.shoes);
+    // överkropp
+    g.fillStyle = o.top; g.beginPath();
+    g.moveTo(45, 48); g.quadraticCurveTo(64, 41, 83, 48); g.lineTo(81, 70); g.lineTo(80, 88);
+    // trasig fåll
+    for (let x = 80; x > 47; x -= 5) g.lineTo(x - 2.5, 88 + ((x / 5) % 2 ? 4 : -1));
+    g.lineTo(48, 88); g.lineTo(46, 70); g.closePath(); g.fill();
+    if (o.jacket) { g.fillStyle = o.jacket; g.fillRect(45, 48, 10, 40); g.fillRect(73, 48, 10, 40); }
+    if (o.stripe) { g.fillStyle = o.stripe; g.fillRect(46, 72, 36, 3); g.fillRect(46, 79, 36, 3); }
+    // blod och smuts
+    ell(g, 58, 60, 5, 7, 'rgba(70,6,6,0.75)'); ell(g, 70, 74, 6, 4, 'rgba(60,20,10,0.6)');
+    g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(66, 52, 7, 3);
+    // huvud: hänger åt sidan
+    g.save(); g.translate(64, 40); g.rotate(o.tilt || 0.18);
+    g.fillStyle = o.skin; g.fillRect(-4, -2, 9, 8);
+    ell(g, 0, -11, 10, 12, o.skin);
+    if (o.hair) { g.fillStyle = o.hair; g.beginPath(); g.ellipse(0, -16, 10.5, 8, 0, Math.PI, 0); g.fill(); g.fillRect(-10, -17, 4, 8); }
+    if (o.cap) { g.fillStyle = o.cap; g.beginPath(); g.ellipse(0, -17, 11, 8, 0, Math.PI, 0); g.fill(); g.fillRect(-2, -18, 15, 3); }
+    // ögonhålor och mun
+    ell(g, -4, -11, 3.2, 2.6, '#1a1210'); ell(g, 4.5, -11, 3.2, 2.6, '#1a1210');
+    ell(g, -4, -11, 1.1, 1, o.eyes); ell(g, 4.5, -11, 1.1, 1, o.eyes);
+    ell(g, 0.5, -3, bite ? 4 : 3, bite ? 3.5 : 1.6, '#2a0c0a');
+    g.fillStyle = 'rgba(90,20,20,0.6)'; g.fillRect(-1, -1, 3, 5);
+    g.restore();
+    // armar: fram mot betraktaren, högre och spretigare när den slår
+    const reach = bite ? -10 : walk ? -2 + ph * 2 : 4;
+    limb(g, 47, 51, 43, 62 + reach, 10, o.sleeve || o.top);
+    limb(g, 81, 51, 85, 60 + reach - ph * 2, 10, o.sleeve || o.top);
+    limb(g, 43, 62 + reach, bite ? 50 : 47, 66 + reach * 1.6, 8, o.skin);
+    limb(g, 85, 60 + reach - ph * 2, bite ? 78 : 82, 64 + reach * 1.6 - ph * 2, 8, o.skin);
+    ell(g, bite ? 51 : 48, 68 + reach * 1.6, 5, 4.5, o.skin); ell(g, bite ? 77 : 81, 66 + reach * 1.6 - ph * 2, 5, 4.5, o.skin);
+    shadeOverlay(g, 0.22);
+    if (pose === 'pain') { ell(g, 62, 58, 6, 5, 'rgba(110,0,0,0.95)'); ell(g, 68, 66, 3, 3, 'rgba(90,0,0,0.9)'); }
+    g.restore();
+  }
+  function zombieSet(o) {
+    const set = {}, mk = (pose, fr) => sprCanvas(g => zombie(g, o, pose, fr));
+    const standC = mk('stand', 0);
+    set.stand = finalizeSprite(standC);
+    set.walk = [0, 1, 2, 3].map(fr => finalizeSprite(mk('walk', fr)));
+    set.aim = finalizeSprite(mk('aim', 0)); set.fire = finalizeSprite(mk('fire', 0));
+    set.pain = finalizeSprite(mk('pain', 0));
+    const fall = fallFrames(standC, true);
+    set.die = fall.slice(0, 3); set.dead = fall[3];
+    return set;
+  }
+
   function fallFrames(stand, blood) {
     const out = [];
     const angs = [0.45, 0.95, 1.35, 1.57];
@@ -513,6 +574,12 @@ const Spr = (() => {
     const elite = { coat: '#18181a', pants: '#141416', boots: '#0c0c0c', mask: '#101010', skin: '#c89878', gloves: '#0e0e0e', gun: 'rifle', vest: '#26282a', helmet: '#1e2020', armband: true };
     const boss = { coat: '#141214', pants: '#18181a', boots: '#0a0a0a', mask: '#0e0e0e', skin: '#c09070', gloves: '#0a0a0a', gun: 'mg', plate: '#2a2a2e', helmet: '#141416', longcoat: true, wide: 1.25 };
     S.enemy = { g: enemySet(recruit), m: enemySet(milis), o: enemySet(elite), Z: enemySet(boss), d: enemySet(null, true) };
+    // zombier för zombieprovet: vanlig (stickad tröja), tung (bruksarbetare i overall), snabb (tunn jacka)
+    S.zombie = {
+      g: zombieSet({ top: '#5a5248', sleeve: '#544c42', pants: '#2c3446', shoes: '#1a1816', skin: '#9aa28e', hair: '#2a2420', eyes: '#d8d0a0', tilt: 0.22, lean: 0.07, stripe: '#6e2a24' }),
+      m: zombieSet({ top: '#2c3a52', sleeve: '#2c3a52', pants: '#2c3a52', shoes: '#141210', skin: '#8e977f', cap: '#9a7a20', eyes: '#e0d890', tilt: 0.08, lean: 0.04, wide: 1.25, jacket: '#c06a1a' }),
+      o: zombieSet({ top: '#3a2a2a', sleeve: '#2e2222', pants: '#1e1e22', shoes: '#101010', skin: '#a7ad9a', hair: '#6a5a40', eyes: '#f0e8b0', tilt: 0.3, lean: 0.16 }),
+    };
     S.statics = {};
     for (const k in statics) S.statics[k] = finalizeSprite(sprCanvas(statics[k]), k === 'L' ? [[50, 8, 78, 31, 120]] : k === 'H' ? [[52, 10, 76, 29, 120]] : k === 'T' ? [[20, 10, 108, 100, 200]] : null);
     S.pickups = {};
