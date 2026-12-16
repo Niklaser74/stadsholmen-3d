@@ -882,12 +882,24 @@ function moveToward(e, tx, ty, sp, dt) {
   const vx = tx - e.x, vy = ty - e.y, l = Math.hypot(vx, vy), step = sp * dt;
   if (l < 1e-4) return true;
   const k = Math.min(1, step / l);
-  const nx = e.x + vx * k, ny = e.y + vy * k;
+  let nx = e.x + vx * k, ny = e.y + vy * k;
   if (Math.hypot(nx - P.x, ny - P.y) < 0.6) return false;
+  const D = ED(e);
   for (const o of enemies) {
     if (o === e || o.state === 'dead' || o.state === 'dying') continue;
     const d0 = Math.hypot(e.x - o.x, e.y - o.y), d1 = Math.hypot(nx - o.x, ny - o.y);
-    if (d1 < 0.45 && d1 < d0) { e.blockT = (e.blockT || 0) + dt; return false; }
+    if (d1 < 0.45 && d1 < d0) {
+      // en snabbare fiende går om en långsammare: glider åt sidan förbi, eller tränger sig förbi om
+      // det är för trångt för att kliva åt sidan
+      if (D.speed > ED(o).speed * 1.3) {
+        const ux = vx / l, uy = vy / l; let sx = -uy, sy = ux;
+        if ((o.x - e.x) * sx + (o.y - e.y) * sy > 0) { sx = -sx; sy = -sy; }
+        const side = [[sx, sy], [-sx, -sy]].map(([a, b]) => [e.x + (ux * 0.35 + a) * step, e.y + (uy * 0.35 + b) * step]).find(([ax, ay]) => !solidR(ax, ay, 0.22));
+        if (side) { nx = side[0]; ny = side[1]; }
+        continue;
+      }
+      e.blockT = (e.blockT || 0) + dt; return false;
+    }
   }
   e.blockT = 0;
   e.x = nx; e.y = ny; e.facing = Math.atan2(vy, vx); e.moving = true;
