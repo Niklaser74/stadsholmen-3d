@@ -1,0 +1,1296 @@
+'use strict';
+// Stadsholmen 3D – motor och spellogik.
+// Mjukvaru-raycaster med golv/tak-casting, ljuskarta, dimma, höga fasader utomhus och skjutdörrar.
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d', { alpha: false });
+const QUALITY = [{ name: 'Låg', w: 512 }, { name: 'Medel', w: 768 }, { name: 'Hög', w: 1024 }];
+const FOVP = 0.66, TALL = 3, LMR = 4, TAU = Math.PI * 2;
+let W = 0, VH = 0, HUDH = 0, H = 0, HALF = 0, img = null, buf = null, zbuf = null, colSky = null, clipD = null, clipY = null, finS = null, finE = null, linS = null, linE = null;
+let spanS = 0, spanE = 0;
+let qIdx = 1;
+
+function setQuality(i) {
+  qIdx = i; W = QUALITY[i].w; VH = Math.round(W * 9 / 16); HALF = VH / 2;
+  HUDH = Math.round(W * 80 / 640); H = VH + HUDH;
+  canvas.width = W; canvas.height = H;
+  img = ctx.createImageData(W, VH); buf = new Uint32Array(img.data.buffer);
+  zbuf = new Float32Array(W); colSky = new Int32Array(W); clipD = new Float32Array(W); clipY = new Float32Array(W);
+  finS = new Int16Array(W); finE = new Int16Array(W); linS = new Int16Array(W); linE = new Int16Array(W);
+  fitCanvas();
+}
+function fitCanvas() {
+  const s = Math.min(innerWidth / W, innerHeight / H);
+  canvas.style.width = Math.floor(W * s) + 'px'; canvas.style.height = Math.floor(H * s) + 'px';
+}
+addEventListener('resize', fitCanvas);
+
+// ---------- Definitioner ----------
+const DIFFS = [
+  { name: 'Söndagspromenad', dmg: 0.35, hp: 0.75, react: 1.5 },
+  { name: 'Kaffe och bulle', dmg: 0.65, hp: 0.9, react: 1.15 },
+  { name: 'Insatsstyrkan', dmg: 1.0, hp: 1.0, react: 1.0 },
+  { name: 'Mardröm i Gamla stan', dmg: 1.4, hp: 1.25, react: 0.75 },
+];
+const EDEF = {
+  g: { spr: 'g', hp: 25, speed: 1.3, score: 100, burst: 1, rate: 0.35, aim: 0.45, cool: 1.4, react: 0.6, drop: true, acc: 1.0, sound: 'alert' },
+  m: { spr: 'm', hp: 50, speed: 1.45, score: 200, burst: 3, rate: 0.13, aim: 0.4, cool: 1.5, react: 0.5, drop: true, acc: 0.85, sound: 'alert' },
+  o: { spr: 'o', hp: 80, speed: 2.1, score: 500, burst: 2, rate: 0.16, aim: 0.3, cool: 1.0, react: 0.35, drop: true, acc: 1.1, sound: 'alert' },
+  d: { spr: 'd', hp: 10, speed: 3.3, score: 200, burst: 1, rate: 0.3, aim: 0.18, cool: 0.6, react: 0.25, drop: false, melee: true, sound: 'dog' },
+  Z: { spr: 'Z', hp: 900, speed: 1.1, score: 5000, burst: 10, rate: 0.085, aim: 0.5, cool: 1.1, react: 0.3, drop: false, acc: 0.75, boss: true, sound: 'alert' },
+};
+const ENEMY_CHARS = { g: ['g', 'stand'], h: ['g', 'patrol'], m: ['m', 'stand'], n: ['m', 'patrol'], d: ['d', 'patrol'], o: ['o', 'stand'], Z: ['Z', 'stand'] };
+const STATIC_CHARS = 'LHWTOFKJIUQ', BLOCKERS = 'LWTOFKJIU';
+const PICKUP_CHARS = 'fxcwkeulsj34';
+const EVIDENCE = { e: [100, 'USB-minne'], u: [500, 'Hårddisk'], l: [1000, 'Laptop'], s: [5000, 'Pärm med bevis'] };
+const WEP = [
+  { name: 'Kniv', rate: 0.42, auto: false, sound: 'knife', frames: 4 },
+  { name: 'Tjänstepistol', rate: 0.3, auto: false, sound: 'pistol', frames: 3 },
+  { name: 'Ak 5C', rate: 0.11, auto: true, sound: 'rifle', frames: 3 },
+  { name: 'Ksp 90', rate: 0.075, auto: true, sound: 'lmg', frames: 3 },
+];
+
+// ---------- Tillstånd ----------
+const G = {
+  mode: 'title', menu: 0, diff: 1, level: 0, score: 0, lives: 3, nextLife: 40000,
+  flash: 0, msg: '', msgT: 0, showMap: false, t: 0, demo: 0, modeT: 0,
+  tally: null, deathT: 0, killer: null, pauseFrom: null, hasGame: false,
+};
+let P = null, M = null, doors = [], pws = [], things = [], enemies = [], stats = null;
+let flowT = 0, noiseStamp = null, noiseGen = 1;
+
+function newPlayer() {
+  return { x: 2.5, y: 2.5, a: 0, health: 100, ammo: 8, weapons: [true, true, false, false], cur: 1, best: 1,
+    keys: { '3': false, '4': false }, atkT: 99, atkFrame: 0, fireHeld: false, hurtT: 0, pickT: 0, grinT: 0,
+    look: 0, lookT: 1, bob: 0, moving: 0, lmgAlt: 0 };
+}
+function resetPlayerForLife() {
+  P.health = 100; P.ammo = 8; P.weapons = [true, true, false, false]; P.cur = 1; P.best = 1;
+  P.atkT = 99; P.hurtT = 0;
+}
+
+// ---------- Banladdning ----------
+function loadLevel(i) {
+  const L = LEVELS[i], g = buildGrid(L), w = L.w, h = L.h, n = w * h;
+  M = { L, w, h, wall: new Uint8Array(n), push: new Uint8Array(n), inn: new Uint8Array(n), door: new Int16Array(n).fill(-1),
+    block: new Uint8Array(n), tall: new Uint8Array(n), seen: new Uint8Array(n), pwc: new Uint8Array(n), dist: new Int16Array(n) };
+  noiseStamp = new Uint32Array(n);
+  doors = []; pws = []; things = []; enemies = [];
+  stats = { kills: 0, killsT: 0, secrets: 0, secretsT: 0, ev: 0, evT: 0, time: 0 };
+  const known = new Int8Array(n).fill(-1);
+  const isW = (x, y) => x < 0 || y < 0 || x >= w || y >= h || isWallChar(g[y][x]);
+  let start = null;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ch = g[y][x], idx = y * w + x;
+    if (ch in WALL_CHARS) { M.wall[idx] = WALL_CHARS[ch]; continue; }
+    if (ch in PUSH_CHARS) { M.wall[idx] = PUSH_CHARS[ch]; M.push[idx] = 1; pws.push({ x, y, tex: PUSH_CHARS[ch], state: 0 }); stats.secretsT++; continue; }
+    if (ch === '.') known[idx] = 0; else if (ch === ',') known[idx] = 1;
+    else if (ch === 'D' || ch === '1' || ch === '2') {
+      known[idx] = 1;
+      M.door[idx] = doors.length;
+      doors.push({ x, y, idx, vert: isW(x, y - 1) && isW(x, y + 1), lock: ch === 'D' ? 0 : +ch, open: 0, state: 0, timer: 0 });
+    } else if ('^>v<'.includes(ch)) start = [x, y, { '^': -Math.PI / 2, '>': 0, 'v': Math.PI / 2, '<': Math.PI }[ch]];
+    else if (ch in ENEMY_CHARS) {
+      const [t, st] = ENEMY_CHARS[ch], D = EDEF[t];
+      enemies.push({ t, x: x + 0.5, y: y + 0.5, hp: Math.round(D.hp * DIFFS[G.diff].hp), state: st, st: 0, anim: Math.random(), facing: 0,
+        dx: 0, dy: 0, tx: -1, ty: -1, look: Math.random() * 0.2, cool: 0, phase: 'aim', shots: 0, moving: false, seen: false });
+      stats.killsT++;
+    } else if (STATIC_CHARS.includes(ch)) {
+      things.push({ kind: 'static', ch, x: x + 0.5, y: y + 0.5 });
+      if (BLOCKERS.includes(ch)) M.block[idx] = 1;
+    } else if (PICKUP_CHARS.includes(ch)) {
+      things.push({ kind: 'pickup', ch, x: x + 0.5, y: y + 0.5, taken: false });
+      if (ch in EVIDENCE) stats.evT++;
+    }
+  }
+  // golvtyp (inne/ute) för rutor med föremål: närmaste kända golv vinner
+  const q = [];
+  for (let i2 = 0; i2 < n; i2++) if (known[i2] >= 0 && M.door[i2] < 0) q.push(i2);
+  for (let qi = 0; qi < q.length; qi++) {
+    const c = q[qi], cx = c % w, cy = (c / w) | 0;
+    for (const [ddx, ddy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + ddx, ny = cy + ddy; if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const ni = ny * w + nx; if (known[ni] >= 0) continue;
+      if (M.wall[ni] && !M.push[ni]) continue;
+      known[ni] = known[c]; q.push(ni);
+    }
+  }
+  for (let i2 = 0; i2 < n; i2++) M.inn[i2] = known[i2] === 1 ? 1 : 0;
+  for (const p of pws) M.inn[p.y * w + p.x] = 1;
+  // höga fasader: väggar som gränsar till utomhusgolv
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const idx = y * w + x; if (!M.wall[idx]) continue;
+    for (const [ddx, ddy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + ddx, ny = y + ddy; if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const ni = ny * w + nx; if (!M.wall[ni] && !M.inn[ni]) M.tall[idx] = 1;
+    }
+  }
+  // fiendernas startriktning: längsta fria sträcka
+  for (const e of enemies) {
+    let best = 0, bestLen = -1; const ex = e.x | 0, ey = e.y | 0;
+    [[1, 0], [0, 1], [-1, 0], [0, -1]].forEach(([ddx, ddy], k) => {
+      let len = 0; while (len < 12 && enemyPassable(ex + ddx * (len + 1), ey + ddy * (len + 1))) len++;
+      if (len > bestLen) { bestLen = len; best = k; }
+    });
+    const dirs = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+    e.dx = dirs[best][0]; e.dy = dirs[best][1]; e.facing = Math.atan2(e.dy, e.dx);
+  }
+  buildLight();
+  P.x = start[0] + 0.5; P.y = start[1] + 0.5; P.a = start[2]; M.startA = start[2];
+  P.keys = { '3': false, '4': false };
+  G.flash = 0; flowT = 0;
+}
+
+function buildLight() {
+  const L = M.L, w = M.w, lw = w * LMR, lh = M.h * LMR, n = lw * lh;
+  const R = new Uint16Array(n), Gc = new Uint16Array(n), B = new Uint16Array(n);
+  for (let ly = 0; ly < lh; ly++) for (let lx = 0; lx < lw; lx++) {
+    const c = ((ly / LMR) | 0) * w + ((lx / LMR) | 0), a = M.inn[c] ? L.ambIn : L.ambOut, i = ly * lw + lx;
+    R[i] = a[0]; Gc[i] = a[1]; B[i] = a[2];
+  }
+  for (const t of things) {
+    if (t.ch !== 'L' && t.ch !== 'H') continue;
+    const col = t.ch === 'L' ? [255, 176, 96] : [255, 196, 140], rad = t.ch === 'L' ? 5.2 : 4.6, inten = t.ch === 'L' ? 1.7 : 1.45;
+    const x0 = Math.max(0, Math.floor((t.x - rad) * LMR)), x1 = Math.min(lw - 1, Math.ceil((t.x + rad) * LMR));
+    const y0 = Math.max(0, Math.floor((t.y - rad) * LMR)), y1 = Math.min(lh - 1, Math.ceil((t.y + rad) * LMR));
+    for (let ly = y0; ly <= y1; ly++) for (let lx = x0; lx <= x1; lx++) {
+      const px = (lx + 0.5) / LMR, py = (ly + 0.5) / LMR, d = Math.hypot(px - t.x, py - t.y);
+      if (d >= rad) continue;
+      const cell = (py | 0) * w + (px | 0); if (M.wall[cell]) continue;
+      // skuggor: följ linjen från ljuset
+      const steps = Math.ceil(d * 5); let blocked = false;
+      for (let s = 1; s < steps; s++) {
+        const k = s / steps, sx = t.x + (px - t.x) * k, sy = t.y + (py - t.y) * k;
+        if (M.wall[(sy | 0) * w + (sx | 0)]) { blocked = true; break; }
+      }
+      if (blocked) continue;
+      const f = (1 - d / rad); const a = f * f * inten, i = ly * lw + lx;
+      R[i] = Math.min(900, R[i] + col[0] * a); Gc[i] = Math.min(900, Gc[i] + col[1] * a); B[i] = Math.min(900, B[i] + col[2] * a);
+    }
+  }
+  M.lmW = lw; M.lmH = lh; M.lmR = R; M.lmG = Gc; M.lmB = B;
+}
+function lightAt(x, y) {
+  let lx = (x * LMR) | 0, ly = (y * LMR) | 0;
+  if (lx < 0) lx = 0; if (ly < 0) ly = 0; if (lx >= M.lmW) lx = M.lmW - 1; if (ly >= M.lmH) ly = M.lmH - 1;
+  return ly * M.lmW + lx;
+}
+
+// ---------- Rendering ----------
+function shade(c, mr, mg, mb, ft, fr, fg, fb) {
+  let r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255;
+  if ((c >>> 24) !== 254) {
+    r = (r * mr) >> 8; g = (g * mg) >> 8; b = (b * mb) >> 8;
+    if (r > 255) r = 255; if (g > 255) g = 255; if (b > 255) b = 255;
+  }
+  r += ((fr - r) * ft) >> 8; g += ((fg - g) * ft) >> 8; b += ((fb - b) * ft) >> 8;
+  return 0xff000000 | (b << 16) | (g << 8) | r;
+}
+
+function renderFloors(px, py, dx, dy, plx, ply) {
+  const L = M.L, fT = Tex.floors[L.outFloor], iT = Tex.floors[L.inFloor], cT = Tex.floors[L.inCeil], sky = Tex.sky;
+  const fr = L.fog[0], fg = L.fog[1], fb = L.fog[2];
+  const w = M.w, h = M.h, inn = M.inn, lmW = M.lmW, lmH = M.lmH, LR = M.lmR, LG = M.lmG, LB = M.lmB;
+  const fl = (G.flash * 90) | 0;
+  const rdx0 = dx - plx, rdy0 = dy - ply, rdx1 = dx + plx, rdy1 = dy + ply;
+  const half = HALF | 0;
+  for (let y = half; y < VH; y++) {
+    const rowDist = HALF / (y - HALF + 0.5);
+    const ft = ((1 - Math.exp(-rowDist * L.fogD)) * 256) | 0;
+    const sx = rowDist * (rdx1 - rdx0) / W, sy = rowDist * (rdy1 - rdy0) / W;
+    let fx = px + rowDist * rdx0, fy = py + rowDist * rdy0;
+    const cyRow = VH - 1 - y, skyRow = ((cyRow * SKYH / HALF) | 0) * SKYW;
+    let o = y * W, oc = cyRow * W;
+    for (let x = 0; x < W; x++, fx += sx, fy += sy, o++, oc++) {
+      // hoppa över pixlar som väggar och överstycken redan har ritat
+      const needF = !(y >= finS[x] && y < finE[x]);
+      const needC = !((cyRow >= finS[x] && cyRow < finE[x]) || (cyRow >= linS[x] && cyRow < linE[x]));
+      if (!needF && !needC) continue;
+      if (fx < 0 || fy < 0 || fx >= w || fy >= h) { if (needF) buf[o] = 0xff000000 | (fb << 16) | (fg << 8) | fr; if (needC) buf[oc] = sky[skyRow + colSky[x]]; continue; }
+      const cx = fx | 0, cy = fy | 0, idx = cy * w + cx;
+      const ti = ((((fy - cy) * TEX) | 0) << 7) + (((fx - cx) * TEX) | 0);
+      let lx = (fx * LMR) | 0, ly = (fy * LMR) | 0; if (lx >= lmW) lx = lmW - 1; if (ly >= lmH) ly = lmH - 1;
+      const li = ly * lmW + lx;
+      const mr = LR[li] + fl, mg = LG[li] + fl, mb = LB[li] + fl;
+      if (inn[idx]) {
+        if (needF) buf[o] = shade(iT[ti], mr, mg, mb, ft, fr, fg, fb);
+        if (needC) buf[oc] = shade(cT[ti], (mr * 3) >> 2, (mg * 3) >> 2, (mb * 3) >> 2, ft, fr, fg, fb);
+      } else {
+        if (needF) buf[o] = shade(fT[ti], mr, mg, mb, ft, fr, fg, fb);
+        if (needC) buf[oc] = sky[skyRow + colSky[x]];
+      }
+    }
+  }
+}
+
+function facadeTexFor(wt, story, hw, cell) {
+  const set = Tex.facade[wt];
+  const lit = ((cell * 7 + story * 13) % 5) === 0 ? 1 : 0;
+  if (story === 0) return set.ground[lit];
+  if (story === hw - 1) return set.top[lit];
+  return set.mid[lit];
+}
+
+// Ritar en vertikal väggremsa från höjd z0 till z1 (i rutenheter).
+function wallSpan(x, dist, z0, z1, clip, texMode, wt, cell, u, li, sideMul, indoorAmb) {
+  const L = M.L, lh = VH / dist, yb = HALF + lh * 0.5;
+  let ys = Math.ceil(yb - lh * z1 - 0.5), ye = Math.ceil(yb - lh * z0 - 0.5);
+  const cs = Math.ceil(clip - 0.5); if (ys < cs) ys = cs; if (ys < 0) ys = 0; if (ye > VH) ye = VH;
+  if (ys >= ye) { spanS = spanE = 0; return; }
+  spanS = ys; spanE = ye;
+  const ft = ((1 - Math.exp(-dist * L.fogD)) * 256) | 0;
+  const fr = L.fog[0], fg = L.fog[1], fb = L.fog[2];
+  const fl = (G.flash * 90) | 0;
+  const amb = indoorAmb ? L.ambIn : L.ambOut;
+  const lr = M.lmR[li], lg = M.lmG[li], lb = M.lmB[li];
+  const tu = Math.min(TEX - 1, (u * TEX) | 0);
+  const hw = Math.max(1, Math.ceil(z1 - 0.001));
+  let story = -1, tex = null, mr = 0, mg = 0, mb = 0;
+  for (let y = ys; y < ye; y++) {
+    const z = (yb - y - 0.5) / lh;
+    let s = z | 0; if (s < 0) s = 0; if (s > hw - 1) s = hw - 1;
+    if (s !== story) {
+      story = s;
+      if (texMode === 1) tex = Tex.door[wt];
+      else if (texMode === 2) tex = Tex.jamb;
+      else if (texMode === 3) tex = Tex.interior[wt][cell % 2];
+      else tex = facadeTexFor(wt, s, hw, cell);
+      const fall = s === 0 ? 1 : (s === 1 ? 0.5 : 0.28);
+      mr = ((amb[0] + (lr - amb[0]) * fall) * sideMul + fl) | 0;
+      mg = ((amb[1] + (lg - amb[1]) * fall) * sideMul + fl) | 0;
+      mb = ((amb[2] + (lb - amb[2]) * fall) * sideMul + fl) | 0;
+    }
+    let v = ((1 - (z - s)) * TEX) | 0; if (v > TEX - 1) v = TEX - 1; if (v < 0) v = 0;
+    buf[y * W + x] = shade(tex[(v << 7) + tu], mr, mg, mb, ft, fr, fg, fb);
+  }
+}
+
+function renderWalls(px, py, dx, dy, plx, ply) {
+  const w = M.w, h = M.h;
+  const startIdx = (py | 0) * w + (px | 0);
+  for (let x = 0; x < W; x++) {
+    const camX = 2 * (x + 0.5) / W - 1;
+    const rdx = dx + plx * camX, rdy = dy + ply * camX;
+    let mapX = px | 0, mapY = py | 0;
+    const ddx = rdx === 0 ? 1e30 : Math.abs(1 / rdx), ddy = rdy === 0 ? 1e30 : Math.abs(1 / rdy);
+    let stepX, stepY, sdx, sdy;
+    if (rdx < 0) { stepX = -1; sdx = (px - mapX) * ddx; } else { stepX = 1; sdx = (mapX + 1 - px) * ddx; }
+    if (rdy < 0) { stepY = -1; sdy = (py - mapY) * ddy; } else { stepY = 1; sdy = (mapY + 1 - py) * ddy; }
+    let indoor = M.inn[startIdx], clip = 0, dist = 0, side = 0, prevIdx = startIdx;
+    clipD[x] = 1e9; clipY[x] = 0; finS[x] = finE[x] = linS[x] = linE[x] = 0;
+    let hitT = 60, hitDone = false;
+    for (let it = 0; it < 256; it++) {
+      if (sdx < sdy) { dist = sdx; sdx += ddx; mapX += stepX; side = 0; } else { dist = sdy; sdy += ddy; mapY += stepY; side = 1; }
+      if (mapX < 0 || mapY < 0 || mapX >= w || mapY >= h) { hitT = dist; break; }
+      const idx = mapY * w + mapX; M.seen[idx] = 1;
+      const wt = M.wall[idx];
+      if (wt) {
+        hitT = dist;
+        const hx = px + rdx * dist, hy = py + rdy * dist;
+        let u = side === 0 ? hy - Math.floor(hy) : hx - Math.floor(hx);
+        if ((side === 0 && rdx > 0) || (side === 1 && rdy < 0)) u = 1 - u;
+        const li = side === 0 ? lightAt(hx - stepX * 0.1, hy) : lightAt(hx, hy - stepY * 0.1);
+        const sideMul = side ? 0.8 : 1;
+        const jamb = M.door[prevIdx] >= 0;
+        const hw = indoor ? 1 : (M.tall[idx] ? TALL : 1);
+        const mode = jamb ? 2 : (indoor ? 3 : 0);
+        wallSpan(x, dist, 0, hw, clip, mode, wt, idx, u, li, sideMul, indoor); finS[x] = spanS; finE[x] = spanE;
+        hitDone = true; break;
+      }
+      const ci = M.inn[idx];
+      if (ci !== indoor) {
+        const lh = VH / dist;
+        if (!indoor) {
+          // utomhus -> inomhus: rita fasaden ovanför dörröppningen (överstycke)
+          const hx = px + rdx * dist, hy = py + rdy * dist;
+          let u = side === 0 ? hy - Math.floor(hy) : hx - Math.floor(hx);
+          if ((side === 0 && rdx > 0) || (side === 1 && rdy < 0)) u = 1 - u;
+          let lt = 0;
+          if (mapY > 0 && M.wall[idx - w]) lt = M.wall[idx - w]; else if (mapY < h - 1 && M.wall[idx + w]) lt = M.wall[idx + w];
+          else if (mapX > 0 && M.wall[idx - 1]) lt = M.wall[idx - 1]; else if (mapX < w - 1 && M.wall[idx + 1]) lt = M.wall[idx + 1];
+          if (!lt) lt = 1;
+          const li = side === 0 ? lightAt(hx - stepX * 0.1, hy) : lightAt(hx, hy - stepY * 0.1);
+          wallSpan(x, dist, 1, TALL, clip, 0, lt, idx, u, li, side ? 0.8 : 1, 0);
+          if (linE[x] === 0) { linS[x] = spanS; linE[x] = spanE; }
+        }
+        const ct = HALF - lh * 0.5;
+        if (ct > clip) clip = ct;
+        if (clipD[x] > 1e8) { clipD[x] = dist; clipY[x] = ct; }
+        indoor = ci;
+      }
+      if (M.pwc[idx]) {
+        const pw = pws.find(p => p.state === 1);
+        if (pw) {
+          const bx = pw.bx, by = pw.by;
+          let t1 = (bx - px) / rdx, t2 = (bx + 1 - px) / rdx; if (t1 > t2) { const tt = t1; t1 = t2; t2 = tt; }
+          let t3 = (by - py) / rdy, t4 = (by + 1 - py) / rdy; if (t3 > t4) { const tt = t3; t3 = t4; t4 = tt; }
+          const te = Math.max(t1, t3), tx = Math.min(t2, t4);
+          if (te <= tx && te > 0.01) {
+            const sd = t1 > t3 ? 0 : 1;
+            const hx = px + rdx * te, hy = py + rdy * te;
+            let u = sd === 0 ? hy - by : hx - bx; u = Math.min(0.999, Math.max(0, u));
+            if ((sd === 0 && rdx > 0) || (sd === 1 && rdy < 0)) u = 0.999 - u;
+            const li = lightAt(hx - rdx * 0.05, hy - rdy * 0.05);
+            hitT = te;
+            wallSpan(x, te, 0, 1, clip, pw.mode, pw.tex, pw.y * w + pw.x, u, li, sd ? 0.8 : 1, pw.mode === 3 ? 1 : 0); finS[x] = spanS; finE[x] = spanE;
+            hitDone = true; break;
+          }
+        }
+      }
+      const di = M.door[idx];
+      if (di >= 0) {
+        const d = doors[di];
+        let t, hit;
+        if (d.vert) { t = (mapX + 0.5 - px) / rdx; hit = py + t * rdy - mapY; }
+        else { t = (mapY + 0.5 - py) / rdy; hit = px + t * rdx - mapX; }
+        if (t > 0 && hit >= 0 && hit < 1 && hit >= d.open) {
+          hitT = t;
+          const hx = px + rdx * t, hy = py + rdy * t;
+          wallSpan(x, t, 0, 1, clip, 1, d.lock, idx, hit - d.open, lightAt(hx - rdx * 0.05, hy - rdy * 0.05), d.vert ? 1 : 0.8, 1); finS[x] = spanS; finE[x] = spanE;
+          hitDone = true; break;
+        }
+      }
+      prevIdx = idx;
+    }
+    zbuf[x] = hitT;
+    void hitDone;
+  }
+}
+
+function enemyTex(e) {
+  const S = Spr.enemy[EDEF[e.t].spr];
+  switch (e.state) {
+    case 'dead': return S.dead;
+    case 'dying': return S.die[Math.min(2, (e.st / (EDEF[e.t].boss ? 0.4 : 0.15)) | 0)];
+    case 'pain': return S.pain;
+    case 'attack': return e.phase === 'fire' ? S.fire : S.aim;
+    case 'stand': case 'react': return S.stand;
+    default: return e.moving ? S.walk[((e.anim * 6) | 0) % 4] : S.stand;
+  }
+}
+
+const spriteList = [];
+function renderSprites(px, py, dx, dy, plx, ply) {
+  spriteList.length = 0;
+  for (const t of things) {
+    if (t.taken) continue;
+    const ddx = t.x - px, ddy = t.y - py; const d2 = ddx * ddx + ddy * ddy; if (d2 > 1600) continue;
+    spriteList.push({ x: t.x, y: t.y, d2, tex: t.kind === 'static' ? Spr.statics[t.ch] : Spr.pickups[t.ch], scale: 1 });
+  }
+  for (const e of enemies) {
+    const ddx = e.x - px, ddy = e.y - py; const d2 = ddx * ddx + ddy * ddy; if (d2 > 1600) continue;
+    spriteList.push({ x: e.x, y: e.y, d2, tex: enemyTex(e), scale: 1, e });
+  }
+  spriteList.sort((a, b) => b.d2 - a.d2);
+  const invDet = 1 / (plx * dy - dx * ply);
+  const L = M.L, fr = L.fog[0], fg = L.fog[1], fb = L.fog[2], fl = (G.flash * 90) | 0;
+  for (const s of spriteList) {
+    const rx = s.x - px, ry = s.y - py;
+    const tX = invDet * (dy * rx - dx * ry), tY = invDet * (-ply * rx + plx * ry);
+    if (tY <= 0.15) continue;
+    const scrX = (W / 2) * (1 + tX / tY), lh = VH / tY, size = lh * s.scale;
+    const yBot = HALF + lh * 0.5, yTop = yBot - size, x0 = scrX - size / 2;
+    let xs = Math.ceil(x0 - 0.5), xe = Math.ceil(x0 + size - 0.5);
+    if (xs < 0) xs = 0; if (xe > W) xe = W; if (xs >= xe) continue;
+    let ys = Math.ceil(yTop - 0.5), ye = Math.ceil(yBot - 0.5); if (ys < 0) ys = 0; if (ye > VH) ye = VH;
+    const li = lightAt(s.x, s.y);
+    const mr = M.lmR[li] + fl, mg = M.lmG[li] + fl, mb = M.lmB[li] + fl;
+    const ft = ((1 - Math.exp(-tY * L.fogD)) * 256) | 0;
+    const tex = s.tex, inv = SPR / size;
+    for (let x = xs; x < xe; x++) {
+      if (tY >= zbuf[x]) continue;
+      let tu = ((x + 0.5 - x0) * inv) | 0; if (tu < 0) tu = 0; if (tu > SPR - 1) tu = SPR - 1;
+      const ct = tex.top[tu]; if (ct < 0) continue;
+      let y0 = ys; if (tY > clipD[x]) { const cy = Math.ceil(clipY[x] - 0.5); if (cy > y0) y0 = cy; }
+      const yc0 = Math.ceil(yTop + ct / inv - 0.5); if (yc0 > y0) y0 = yc0;
+      let y1 = Math.ceil(yTop + (tex.bot[tu] + 1) / inv - 0.5); if (y1 > ye) y1 = ye;
+      for (let y = y0; y < y1; y++) {
+        let tv = ((y + 0.5 - yTop) * inv) | 0; if (tv > SPR - 1) tv = SPR - 1;
+        const c = tex[(tv << 7) + tu];
+        if ((c >>> 24) < 128) continue;
+        buf[y * W + x] = shade(c, mr, mg, mb, ft, fr, fg, fb);
+      }
+    }
+  }
+}
+
+function renderWorld() {
+  const dx = Math.cos(P.a), dy = Math.sin(P.a), plx = -dy * FOVP, ply = dx * FOVP;
+  for (let x = 0; x < W; x++) {
+    const camX = 2 * (x + 0.5) / W - 1;
+    const ang = Math.atan2(dy + ply * camX, dx + plx * camX);
+    colSky[x] = ((((ang / TAU) + 1) * SKYW) | 0) % SKYW;
+  }
+  renderWalls(P.x, P.y, dx, dy, plx, ply);
+  renderFloors(P.x, P.y, dx, dy, plx, ply);
+  renderSprites(P.x, P.y, dx, dy, plx, ply);
+  ctx.putImageData(img, 0, 0);
+}
+
+// ---------- Snö ----------
+const snow = [];
+for (let i = 0; i < 220; i++) snow.push({ x: Math.random(), y: Math.random(), z: 0.3 + Math.random() * 0.7, ph: Math.random() * 6 });
+let lastSnowA = 0;
+function drawSnow(dt) {
+  if (!M.L.snow) return;
+  const indoor = M.inn[(P.y | 0) * M.w + (P.x | 0)];
+  let da = P.a - lastSnowA; lastSnowA = P.a; if (da > Math.PI) da -= TAU; if (da < -Math.PI) da += TAU;
+  ctx.fillStyle = '#e8eef8';
+  for (const s of snow) {
+    s.y += dt * 0.08 * s.z; s.x += dt * 0.012 * Math.sin(G.t * 0.7 + s.ph) - da * 0.75 * s.z;
+    if (s.y > 1) { s.y -= 1; s.x = Math.random(); }
+    s.x = ((s.x % 1) + 1) % 1;
+    if (indoor) continue;
+    ctx.globalAlpha = 0.25 + 0.55 * s.z;
+    const r = Math.max(1, s.z * W / 400);
+    ctx.fillRect(s.x * W, s.y * VH, r, r);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ---------- Vapen i bild ----------
+function drawWeapon() {
+  const fr = Spr.weapons[P.cur];
+  let f = 0;
+  const rate = WEP[P.cur].rate;
+  if (P.atkT < rate) {
+    const k = P.atkT / rate;
+    if (P.cur === 0) f = 1 + Math.min(2, (k * 3) | 0);
+    else if (P.cur === 3) f = k < 0.6 ? 1 + P.lmgAlt : 0;
+    else f = k < 0.35 ? 1 : (k < 0.8 ? 2 : 0);
+  }
+  const fw = fr[f] || fr[0];
+  const k = VH * 0.62 / Spr.WV_H;
+  const bx = Math.cos(P.bob) * 7 * P.moving, by = Math.abs(Math.sin(P.bob)) * 7 * P.moving;
+  const x = W / 2 - Spr.WV_W * k / 2 + bx * k, y = VH - Spr.WV_H * k + by * k + 4 * k;
+  const li = lightAt(P.x, P.y);
+  const lum = (M.lmR[li] + M.lmG[li] + M.lmB[li]) / 3 / 256;
+  const b = Math.max(0.62, Math.min(1.35, lum * 1.3 + 0.3 + G.flash * 0.6));
+  if ('filter' in ctx) ctx.filter = `brightness(${b.toFixed(2)})`;
+  ctx.drawImage(fw.base, x, y, Spr.WV_W * k, Spr.WV_H * k);
+  if ('filter' in ctx) ctx.filter = 'none';
+  if (fw.flash) { ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(fw.flash, x, y, Spr.WV_W * k, Spr.WV_H * k); ctx.globalCompositeOperation = 'source-over'; }
+}
+
+// ---------- HUD ----------
+const FONT = '"Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+function hudPanel(g, x, y, w, h) {
+  const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, 'rgba(40,60,90,0.55)'); gr.addColorStop(1, 'rgba(10,16,26,0.75)');
+  g.fillStyle = gr; g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, 6); else g.rect(x, y, w, h); g.fill();
+  g.strokeStyle = 'rgba(120,170,230,0.25)'; g.lineWidth = 1; g.stroke();
+}
+function hudText(g, label, value, x, y, w, col) {
+  g.fillStyle = 'rgba(160,190,230,0.75)'; g.font = `700 9px ${FONT}`; g.textAlign = 'center'; g.fillText(label, x + w / 2, y + 16);
+  g.fillStyle = col || '#f2f6ff'; g.font = `800 26px ${FONT}`; g.fillText(value, x + w / 2, y + 50);
+}
+function weaponSilhouette(g, i, x, y) {
+  g.save(); g.translate(x, y); g.fillStyle = '#dfe8f5';
+  if (i === 0) { g.beginPath(); g.moveTo(0, 6); g.lineTo(34, 2); g.lineTo(46, 6); g.lineTo(34, 10); g.closePath(); g.fill(); g.fillRect(-14, 3, 16, 6); }
+  else if (i === 1) { g.fillRect(0, 0, 34, 9); g.beginPath(); g.moveTo(4, 9); g.lineTo(14, 9); g.lineTo(10, 26); g.lineTo(0, 26); g.fill(); }
+  else if (i === 2) { g.fillRect(-14, 2, 16, 8); g.fillRect(0, 0, 50, 8); g.fillRect(50, 2, 14, 3); g.fillRect(20, 8, 7, 14); g.fillRect(12, -5, 12, 5); g.fillRect(8, 8, 6, 10); }
+  else { g.fillRect(-14, 2, 16, 9); g.fillRect(0, 0, 56, 10); g.fillRect(56, 3, 16, 4); g.fillRect(18, 10, 18, 14); g.fillRect(8, 10, 6, 10); g.fillRect(44, 10, 2, 12); g.fillRect(48, 10, 2, 12); }
+  g.restore();
+}
+function drawHUD() {
+  const s = W / 640;
+  ctx.save(); ctx.translate(0, VH); ctx.scale(s, s);
+  const bg = ctx.createLinearGradient(0, 0, 0, 80); bg.addColorStop(0, '#16202e'); bg.addColorStop(1, '#070b11');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 640, 80);
+  ctx.fillStyle = '#2f6fc0'; ctx.fillRect(0, 0, 640, 2);
+  hudPanel(ctx, 6, 6, 62, 68); hudText(ctx, 'UPPDRAG', String(G.level + 1), 6, 6, 62);
+  hudPanel(ctx, 74, 6, 124, 68); hudText(ctx, 'POÄNG', String(G.score), 74, 6, 124);
+  hudPanel(ctx, 204, 6, 48, 68); hudText(ctx, 'LIV', String(G.lives), 204, 6, 48);
+  const tier = P.health >= 86 ? 0 : P.health >= 71 ? 1 : P.health >= 56 ? 2 : P.health >= 41 ? 3 : P.health >= 26 ? 4 : P.health >= 11 ? 5 : 6;
+  Spr.drawFace(ctx, 258, 4, 68, 72, tier, P.look, P.grinT > 0, P.health <= 0);
+  hudPanel(ctx, 332, 6, 90, 68);
+  hudText(ctx, 'HÄLSA', P.health + '%', 332, 6, 90, P.health <= 25 ? (G.t % 0.6 < 0.3 ? '#ff5050' : '#ffb0b0') : '#f2f6ff');
+  ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(342, 62, 70, 4);
+  ctx.fillStyle = P.health > 50 ? '#40c070' : P.health > 25 ? '#e0b030' : '#e04040'; ctx.fillRect(342, 62, 70 * P.health / 100, 4);
+  hudPanel(ctx, 428, 6, 70, 68); hudText(ctx, 'SKOTT', String(P.ammo), 428, 6, 70, P.ammo === 0 ? '#ff7070' : null);
+  hudPanel(ctx, 504, 6, 28, 68);
+  ctx.fillStyle = P.keys['3'] ? '#e02a30' : 'rgba(255,255,255,0.08)'; ctx.fillRect(510, 14, 16, 24);
+  ctx.fillStyle = P.keys['4'] ? '#2a70e8' : 'rgba(255,255,255,0.08)'; ctx.fillRect(510, 44, 16, 24);
+  hudPanel(ctx, 538, 6, 96, 68);
+  weaponSilhouette(ctx, P.cur, 560, 26);
+  ctx.fillStyle = 'rgba(160,190,230,0.85)'; ctx.font = `700 9px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText(WEP[P.cur].name.toUpperCase(), 586, 68);
+  ctx.restore();
+}
+function drawOverlays() {
+  // sikte
+  ctx.fillStyle = 'rgba(255,255,255,0.55)'; const cs = Math.max(1, W / 512);
+  ctx.fillRect(W / 2 - cs, HALF - cs, cs * 2, cs * 2);
+  if (P.hurtT > 0) {
+    const a = Math.min(0.55, P.hurtT * 1.4);
+    const gr = ctx.createRadialGradient(W / 2, HALF, VH * 0.2, W / 2, HALF, VH * 0.8);
+    gr.addColorStop(0, `rgba(200,0,0,${a * 0.3})`); gr.addColorStop(1, `rgba(200,0,0,${a})`);
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, VH);
+  }
+  if (P.pickT > 0) { ctx.fillStyle = `rgba(255,220,120,${P.pickT * 0.6})`; ctx.fillRect(0, 0, W, VH); }
+  if (P.health <= 25 && P.health > 0) {
+    const gr = ctx.createRadialGradient(W / 2, HALF, VH * 0.35, W / 2, HALF, VH * 0.85);
+    gr.addColorStop(0, 'rgba(120,0,0,0)'); gr.addColorStop(1, `rgba(120,0,0,${0.25 + 0.15 * Math.sin(G.t * 5)})`);
+    ctx.fillStyle = gr; ctx.fillRect(0, 0, W, VH);
+  }
+  if (G.msgT > 0) {
+    const s = W / 640;
+    ctx.font = `700 ${Math.round(13 * s)}px ${FONT}`; ctx.textAlign = 'left';
+    ctx.globalAlpha = Math.min(1, G.msgT * 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(G.msg, 13 * s, 23 * s);
+    ctx.fillStyle = '#f4f0e0'; ctx.fillText(G.msg, 12 * s, 22 * s);
+    ctx.globalAlpha = 1;
+  }
+}
+function drawAutomap() {
+  const cell = Math.floor(Math.min((W - 40) / M.w, (VH - 40) / M.h));
+  const ox = (W - cell * M.w) / 2, oy = (VH - cell * M.h) / 2;
+  ctx.fillStyle = 'rgba(4,8,14,0.82)'; ctx.fillRect(0, 0, W, VH);
+  const cols = ['', '#c48a3e', '#98402e', '#d6b054', '#d6c6a8', '#cab084', '#b49668', '#84402e', '#30c060'];
+  for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) {
+    const i = y * M.w + x; if (!M.seen[i]) continue;
+    if (M.wall[i]) ctx.fillStyle = cols[M.wall[i]];
+    else if (M.door[i] >= 0) { const d = doors[M.door[i]]; ctx.fillStyle = d.lock === 1 ? '#e02a30' : d.lock === 2 ? '#2a70e8' : '#8a5a30'; }
+    else ctx.fillStyle = M.inn[i] ? '#2a2a30' : '#1c2a3e';
+    ctx.fillRect(ox + x * cell, oy + y * cell, cell - (M.wall[i] ? 0 : 1), cell - (M.wall[i] ? 0 : 1));
+  }
+  ctx.save(); ctx.translate(ox + P.x * cell, oy + P.y * cell); ctx.rotate(P.a);
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(cell * 0.8, 0); ctx.lineTo(-cell * 0.5, -cell * 0.45); ctx.lineTo(-cell * 0.5, cell * 0.45); ctx.fill();
+  ctx.restore();
+  ctx.fillStyle = '#9ab'; ctx.font = `600 ${Math.round(12 * W / 640)}px ${FONT}`; ctx.textAlign = 'center';
+  ctx.fillText(`${M.L.title}: ${M.L.name}  ·  Tab stänger kartan`, W / 2, oy - 8 > 12 ? oy - 8 : 16);
+}
+
+// ---------- Fysik och hjälpfunktioner ----------
+function solidAt(x, y) {
+  if (x < 0 || y < 0 || x >= M.w || y >= M.h) return true;
+  const idx = (y | 0) * M.w + (x | 0);
+  if (M.wall[idx] || M.block[idx]) return true;
+  const d = M.door[idx]; if (d >= 0 && doors[d].open < 0.95) return true;
+  if (M.pwc[idx]) { const pw = pws.find(p => p.state === 1); if (pw && x >= pw.bx && x < pw.bx + 1 && y >= pw.by && y < pw.by + 1) return true; }
+  return false;
+}
+function solidR(x, y, r) { return solidAt(x - r, y - r) || solidAt(x + r, y - r) || solidAt(x - r, y + r) || solidAt(x + r, y + r); }
+function enemyPassable(x, y) {
+  if (x < 0 || y < 0 || x >= M.w || y >= M.h) return false;
+  const i = y * M.w + x; if (M.wall[i] || M.block[i] || M.pwc[i]) return false;
+  const d = M.door[i]; if (d >= 0 && doors[d].lock && doors[d].open < 0.95) return false;
+  return true;
+}
+function losClear(ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, n = Math.ceil(Math.hypot(dx, dy) * 5);
+  for (let i = 1; i < n; i++) {
+    const t = i / n, x = ax + dx * t, y = ay + dy * t, idx = (y | 0) * M.w + (x | 0);
+    if (M.wall[idx] || M.pwc[idx]) return false;
+    const di = M.door[idx]; if (di >= 0 && doors[di].open < 0.6) return false;
+  }
+  return true;
+}
+function panTo(x, y) {
+  const ang = Math.atan2(y - P.y, x - P.x) - P.a; return Math.sin(ang) * 0.8;
+}
+function volTo(x, y) { const d = Math.hypot(x - P.x, y - P.y); return Math.max(0.08, 1 / (1 + d * 0.18)); }
+function message(t) { G.msg = t; G.msgT = 2.6; }
+function addScore(n) {
+  G.score += n;
+  while (G.score >= G.nextLife) { G.nextLife += 40000; G.lives++; Snd.play('life'); message('Extra liv!'); }
+}
+function cellOccupied(idx) {
+  const cx = idx % M.w, cy = (idx / M.w) | 0;
+  if (P.x + 0.3 > cx && P.x - 0.3 < cx + 1 && P.y + 0.3 > cy && P.y - 0.3 < cy + 1) return true;
+  for (const e of enemies) if (e.state !== 'dead' && e.state !== 'dying' && (e.x | 0) === cx && (e.y | 0) === cy) return true;
+  for (const t of things) if (!t.taken && t.kind === 'pickup' && (t.x | 0) === cx && (t.y | 0) === cy) { /* föremål stoppar inte dörren */ }
+  return false;
+}
+
+// ---------- Dörrar och lönnväggar ----------
+function openDoor(d, byPlayer) {
+  if (d.state === 0 || d.state === 3) {
+    if (d.lock && byPlayer && d.state === 0) {
+      if (!P.keys[d.lock === 1 ? '3' : '4']) { Snd.play('locked'); message(d.lock === 1 ? 'Låst. Du behöver det röda nyckelkortet.' : 'Låst. Du behöver det blå nyckelkortet.'); return; }
+    }
+    if (d.lock && !byPlayer && d.state === 0) return;
+    d.state = 1; Snd.play('door', volTo(d.x + 0.5, d.y + 0.5), panTo(d.x + 0.5, d.y + 0.5));
+  } else if (d.state === 2 && byPlayer) {
+    if (!cellOccupied(d.idx)) { d.state = 3; Snd.play('door', 0.8, 0); }
+  }
+}
+function updateDoors(dt) {
+  for (const d of doors) {
+    if (d.state === 1) { d.open += dt * 1.7; if (d.open >= 1) { d.open = 1; d.state = 2; d.timer = 5; } }
+    else if (d.state === 2) {
+      d.timer -= dt;
+      if (d.timer <= 0) { if (cellOccupied(d.idx)) d.timer = 1; else { d.state = 3; Snd.play('door', volTo(d.x + 0.5, d.y + 0.5) * 0.8, panTo(d.x + 0.5, d.y + 0.5)); } }
+    } else if (d.state === 3) {
+      if (cellOccupied(d.idx)) { d.state = 1; continue; }
+      d.open -= dt * 1.7; if (d.open <= 0) { d.open = 0; d.state = 0; }
+    }
+  }
+}
+function pushWall(pw, ddx, ddy) {
+  const nx = pw.x + ddx, ny = pw.y + ddy;
+  if (!pwFree(nx, ny)) { Snd.play('locked'); return; }
+  pw.state = 1; pw.dx = ddx; pw.dy = ddy; pw.bx = pw.x; pw.by = pw.y; pw.moved = 0; pw.max = pwFree(nx + ddx, ny + ddy) ? 2 : 1;
+  const i = pw.y * M.w + pw.x; M.wall[i] = 0; M.push[i] = 0;
+  // behåll utseendet: fasad om väggen syntes utifrån, annars interiör
+  pw.mode = M.tall[i] ? 0 : 3;
+  stats.secrets++; message('Ett hemligt utrymme!'); Snd.play('pushwall', 1, 0);
+  markPwc(pw);
+}
+function pwFree(x, y) {
+  if (x < 0 || y < 0 || x >= M.w || y >= M.h) return false;
+  const i = y * M.w + x; if (M.wall[i] || M.door[i] >= 0 || M.block[i]) return false;
+  if (things.some(t => !t.taken && (t.x | 0) === x && (t.y | 0) === y)) return false;
+  if (enemies.some(e => e.state !== 'dead' && e.state !== 'dying' && (e.x | 0) === x && (e.y | 0) === y)) return false;
+  if ((P.x | 0) === x && (P.y | 0) === y) return false;
+  return true;
+}
+function markPwc(pw) {
+  M.pwc.fill(0);
+  if (pw.state !== 1) return;
+  const x0 = Math.floor(pw.bx), y0 = Math.floor(pw.by), x1 = Math.floor(pw.bx + 0.999), y1 = Math.floor(pw.by + 0.999);
+  M.pwc[y0 * M.w + x0] = 1; M.pwc[y1 * M.w + x1] = 1;
+}
+function updatePushwalls(dt) {
+  for (const pw of pws) {
+    if (pw.state !== 1) continue;
+    pw.moved = Math.min(pw.max, pw.moved + dt * 0.9);
+    pw.bx = pw.x + pw.dx * pw.moved; pw.by = pw.y + pw.dy * pw.moved;
+    if (pw.moved >= pw.max) {
+      pw.state = 2;
+      const fx = pw.x + pw.dx * pw.max, fy = pw.y + pw.dy * pw.max, fi = fy * M.w + fx;
+      M.wall[fi] = pw.tex; M.inn[fi] = 1; M.tall[fi] = 0;
+      buildLight(); // den gamla rutan ska få ljus från lamporna
+    }
+    markPwc(pw);
+  }
+}
+
+// ---------- Spelaren ----------
+const keys = {};
+let mouseFire = false, mouseDX = 0, pointerLocked = false;
+function down(...codes) { return codes.some(c => keys[c]); }
+function updatePlayer(dt) {
+  const run = down('ShiftLeft', 'ShiftRight');
+  const strafeMod = down('AltLeft', 'AltRight');
+  let fwd = (down('ArrowUp', 'KeyW') ? 1 : 0) - (down('ArrowDown', 'KeyS') ? 1 : 0);
+  let str = (down('KeyD', 'Period') ? 1 : 0) - (down('KeyA', 'Comma') ? 1 : 0);
+  let turn = (down('ArrowRight') ? 1 : 0) - (down('ArrowLeft') ? 1 : 0);
+  if (strafeMod) { str += turn; turn = 0; }
+  P.a += turn * (run ? 3.4 : 2.5) * dt + mouseDX * 0.0024; mouseDX = 0;
+  P.a = ((P.a % TAU) + TAU) % TAU;
+  const dx = Math.cos(P.a), dy = Math.sin(P.a);
+  let mx = dx * fwd - dy * str, my = dy * fwd + dx * str;
+  const len = Math.hypot(mx, my);
+  if (len > 0) {
+    const sp = (run ? 5.4 : 3.1) * dt / Math.max(1, len);
+    const ox = P.x, oy = P.y;
+    const nx = P.x + mx * sp; if (!solidR(nx, P.y, 0.28) && !enemyBlocks(nx, P.y)) P.x = nx;
+    const ny = P.y + my * sp; if (!solidR(P.x, ny, 0.28) && !enemyBlocks(P.x, ny)) P.y = ny;
+    const moved = Math.hypot(P.x - ox, P.y - oy) / dt;
+    P.moving = Math.min(1, moved / 3.1); P.bob += moved * dt * 2.6;
+  } else P.moving = Math.max(0, P.moving - dt * 4);
+  // vapen
+  P.atkT += dt;
+  const fireDown = down('ControlLeft', 'ControlRight', 'KeyF') || mouseFire;
+  const W0 = WEP[P.cur];
+  if (fireDown && P.atkT >= W0.rate && (W0.auto || !P.fireHeld)) playerFire();
+  P.fireHeld = fireDown;
+  // upplock
+  for (const t of things) {
+    if (t.kind !== 'pickup' || t.taken) continue;
+    if (Math.abs(t.x - P.x) < 0.55 && Math.abs(t.y - P.y) < 0.55) pickup(t);
+  }
+  // ansiktet tittar runt
+  P.lookT -= dt; if (P.lookT <= 0) { P.look = Math.round(Math.random() * 2 - 1); P.lookT = 0.7 + Math.random() * 1.4; }
+  P.hurtT = Math.max(0, P.hurtT - dt); P.pickT = Math.max(0, P.pickT - dt * 2.5); P.grinT = Math.max(0, P.grinT - dt);
+}
+function enemyBlocks(x, y) {
+  for (const e of enemies) {
+    if (e.state === 'dead' || e.state === 'dying') continue;
+    const dNew = Math.hypot(e.x - x, e.y - y);
+    if (dNew < 0.6 && dNew < Math.hypot(e.x - P.x, e.y - P.y)) return true;
+  }
+  return false;
+}
+function selectWeapon(i) {
+  if (!P.weapons[i] || P.cur === i) return;
+  if (i > 0 && P.ammo <= 0) { message('Slut på ammunition'); return; }
+  P.cur = i; P.atkT = 99; Snd.play('click');
+}
+function playerFire() {
+  if (P.cur > 0 && P.ammo <= 0) { Snd.play('click'); P.cur = 0; P.atkT = 0; return; }
+  P.atkT = 0;
+  Snd.play(WEP[P.cur].sound);
+  if (P.cur > 0) {
+    P.ammo--; G.flash = 1; P.lmgAlt ^= 1;
+    gunshotAlert();
+    if (P.ammo <= 0) { P.ammo = 0; }
+  }
+  // träff: närmaste fiende i siktet
+  const dx = Math.cos(P.a), dy = Math.sin(P.a), plx = -dy * FOVP, ply = dx * FOVP;
+  const invDet = 1 / (plx * dy - dx * ply);
+  let best = null, bestD = 1e9;
+  for (const e of enemies) {
+    if (e.state === 'dead' || e.state === 'dying') continue;
+    const rx = e.x - P.x, ry = e.y - P.y;
+    const tX = invDet * (dy * rx - dx * ry), tY = invDet * (-ply * rx + plx * ry);
+    if (tY <= 0.1) continue;
+    const scrX = (W / 2) * (1 + tX / tY), half = (VH / tY) * (EDEF[e.t].boss ? 0.3 : 0.22);
+    if (Math.abs(scrX - W / 2) > half + 2) continue;
+    if (tY > zbuf[W >> 1] + 0.3 && tY > zbuf[(W >> 1) - 1] + 0.3) continue;
+    if (!losClear(P.x, P.y, e.x, e.y)) continue;
+    if (tY < bestD) { bestD = tY; best = e; }
+  }
+  if (!best) return;
+  const dist = Math.hypot(best.x - P.x, best.y - P.y);
+  let dmg;
+  if (P.cur === 0) { if (dist > 1.5) return; dmg = 10 + Math.random() * 25; }
+  else {
+    const hitChance = dist < 4 ? 1 : Math.max(0.35, 1 - (dist - 4) * 0.05);
+    if (Math.random() > hitChance) return;
+    dmg = dist < 2 ? 18 + Math.random() * 20 : dist < 4 ? 12 + Math.random() * 16 : 7 + Math.random() * 14;
+  }
+  hurtEnemy(best, Math.round(dmg));
+}
+function gunshotAlert() {
+  // ljudet av ett skott sprids genom öppna ytor och öppna dörrar
+  noiseGen++;
+  const w = M.w, start = (P.y | 0) * w + (P.x | 0), q = [start], depth = [0];
+  noiseStamp[start] = noiseGen;
+  for (let qi = 0; qi < q.length; qi++) {
+    const c = q[qi]; if (depth[qi] >= 18) continue;
+    const cx = c % w, cy = (c / w) | 0;
+    for (const [ddx, ddy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + ddx, ny = cy + ddy; if (nx < 0 || ny < 0 || nx >= w || ny >= M.h) continue;
+      const ni = ny * w + nx; if (noiseStamp[ni] === noiseGen) continue;
+      if (M.wall[ni]) continue; const di = M.door[ni]; if (di >= 0 && doors[di].open < 0.3) continue;
+      noiseStamp[ni] = noiseGen; q.push(ni); depth.push(depth[qi] + 1);
+    }
+  }
+  for (const e of enemies) {
+    if ((e.state === 'stand' || e.state === 'patrol') && noiseStamp[(e.y | 0) * w + (e.x | 0)] === noiseGen) alertEnemy(e);
+  }
+}
+function pickup(t) {
+  const ch = t.ch;
+  switch (ch) {
+    case 'f': if (P.health >= 100) return; P.health = Math.min(100, P.health + 10); Snd.play('health'); message('Kanelbulle +10'); break;
+    case 'x': if (P.health >= 100) return; P.health = Math.min(100, P.health + 25); Snd.play('health'); message('Förband +25'); break;
+    case 'c': {
+      if (P.ammo >= 99) return;
+      const was = P.ammo; P.ammo = Math.min(99, P.ammo + (t.small ? 4 : 8)); Snd.play('ammo'); message('Magasin');
+      if (was === 0 && P.cur === 0) P.cur = P.best;
+      break;
+    }
+    case 'w': P.weapons[2] = true; P.ammo = Math.min(99, P.ammo + 6); if (P.best < 2) { P.best = 2; P.cur = 2; } Snd.play('weapon'); message('Automatkarbin Ak 5C'); P.grinT = 2; break;
+    case 'k': P.weapons[3] = true; P.ammo = Math.min(99, P.ammo + 20); P.best = 3; P.cur = 3; Snd.play('weapon'); message('Kulspruta Ksp 90'); P.grinT = 2.5; break;
+    case 'e': case 'u': case 'l': case 's': addScore(EVIDENCE[ch][0]); stats.ev++; Snd.play('treasure'); message(`Bevis: ${EVIDENCE[ch][1]} +${EVIDENCE[ch][0]}`); if (ch === 's' || ch === 'l') P.grinT = 1.2; break;
+    case 'j': G.lives++; P.health = 100; P.ammo = Math.min(99, P.ammo + 25); Snd.play('life'); message('Medalj: extra liv!'); P.grinT = 2; break;
+    case '3': P.keys['3'] = true; Snd.play('key'); message('Rött nyckelkort'); break;
+    case '4': P.keys['4'] = true; Snd.play('key'); message('Blått nyckelkort'); break;
+  }
+  t.taken = true; P.pickT = 0.6;
+}
+function useAction() {
+  const cdx = Math.round(Math.cos(P.a)), cdy = Math.round(Math.sin(P.a));
+  // välj den kardinalriktning som pekar mest framåt
+  let ddx, ddy;
+  if (Math.abs(Math.cos(P.a)) > Math.abs(Math.sin(P.a))) { ddx = Math.sign(cdx) || 1; ddy = 0; } else { ddx = 0; ddy = Math.sign(cdy) || 1; }
+  const tx = (P.x | 0) + ddx, ty = (P.y | 0) + ddy;
+  if (tx < 0 || ty < 0 || tx >= M.w || ty >= M.h) return;
+  const i = ty * M.w + tx;
+  const di = M.door[i];
+  if (di >= 0) { openDoor(doors[di], true); return; }
+  if (M.wall[i] === 8) { levelComplete(); return; }
+  if (M.push[i]) { const pw = pws.find(p => p.x === tx && p.y === ty && p.state === 0); if (pw) pushWall(pw, ddx, ddy); return; }
+  if (M.wall[i]) Snd.play('click', 0.4);
+}
+function hurtPlayer(d, src) {
+  if (G.mode !== 'play' || P.health <= 0) return;
+  d = Math.max(1, Math.round(d * DIFFS[G.diff].dmg));
+  P.health -= d; P.hurtT = 0.35 + Math.min(0.5, d / 40);
+  if (src) P.look = Math.sign(panTo(src.x, src.y)) || 0;
+  P.lookT = 0.8;
+  if (P.health <= 0) { P.health = 0; playerDies(src); } else Snd.play('hurt');
+}
+function playerDies(src) {
+  Snd.play('pdie'); G.mode = 'dying'; G.deathT = 0; G.killer = src;
+}
+
+// ---------- Fiender ----------
+function alertEnemy(e) {
+  if (e.state !== 'stand' && e.state !== 'patrol') return;
+  const D = EDEF[e.t];
+  e.state = 'react'; e.st = D.react * DIFFS[G.diff].react * (0.5 + Math.random() * 0.6);
+  Snd.play(D.sound, volTo(e.x, e.y), panTo(e.x, e.y));
+}
+function canSee(e, dist, dx, dy) {
+  if (dist > 22) return false;
+  if (dist > 1.6) {
+    let da = Math.atan2(dy, dx) - e.facing; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU;
+    if (Math.abs(da) > 1.35) return false;
+  }
+  return losClear(e.x, e.y, P.x, P.y);
+}
+function hurtEnemy(e, dmg) {
+  const D = EDEF[e.t];
+  e.hp -= dmg;
+  if (e.hp <= 0) {
+    e.state = 'dying'; e.st = 0; stats.kills++; addScore(D.score);
+    Snd.play(D.boss ? 'bossdie' : (e.t === 'd' ? 'dogdie' : 'edie'), volTo(e.x, e.y), panTo(e.x, e.y));
+    if (D.drop) things.push({ kind: 'pickup', ch: 'c', x: e.x, y: e.y, taken: false, small: true });
+    if (D.boss) message('Korpen är stoppad! Ta dig till utgången.');
+    return;
+  }
+  if (e.state === 'stand' || e.state === 'patrol' || e.state === 'react') Snd.play(D.sound, volTo(e.x, e.y), panTo(e.x, e.y));
+  if (!D.boss || Math.random() < 0.25) { e.state = 'pain'; e.st = 0.22; }
+  else if (e.state !== 'attack') { e.state = 'chase'; }
+}
+function updateFlow() {
+  const w = M.w, n = w * M.h, dist = M.dist; dist.fill(32767);
+  const start = (P.y | 0) * w + (P.x | 0); dist[start] = 0;
+  const q = new Int32Array(n); let qh = 0, qt = 0; q[qt++] = start;
+  while (qh < qt) {
+    const c = q[qh++], cx = c % w, cy = (c / w) | 0, nd = dist[c] + 1;
+    if (cx > 0 && dist[c - 1] > nd && enemyPassable(cx - 1, cy)) { dist[c - 1] = nd; q[qt++] = c - 1; }
+    if (cx < w - 1 && dist[c + 1] > nd && enemyPassable(cx + 1, cy)) { dist[c + 1] = nd; q[qt++] = c + 1; }
+    if (cy > 0 && dist[c - w] > nd && enemyPassable(cx, cy - 1)) { dist[c - w] = nd; q[qt++] = c - w; }
+    if (cy < M.h - 1 && dist[c + w] > nd && enemyPassable(cx, cy + 1)) { dist[c + w] = nd; q[qt++] = c + w; }
+  }
+}
+function moveToward(e, tx, ty, sp, dt) {
+  const vx = tx - e.x, vy = ty - e.y, l = Math.hypot(vx, vy), step = sp * dt;
+  if (l < 1e-4) return true;
+  const k = Math.min(1, step / l);
+  const nx = e.x + vx * k, ny = e.y + vy * k;
+  if (Math.hypot(nx - P.x, ny - P.y) < 0.6) return false;
+  for (const o of enemies) {
+    if (o === e || o.state === 'dead' || o.state === 'dying') continue;
+    const d0 = Math.hypot(e.x - o.x, e.y - o.y), d1 = Math.hypot(nx - o.x, ny - o.y);
+    if (d1 < 0.45 && d1 < d0) { e.blockT = (e.blockT || 0) + dt; return false; }
+  }
+  e.blockT = 0;
+  e.x = nx; e.y = ny; e.facing = Math.atan2(vy, vx); e.moving = true;
+  return l <= step;
+}
+function stepCell(e, cx, cy) {
+  // returnerar true om fienden kan gå in i rutan nu (öppnar dörrar vid behov)
+  const i = cy * M.w + cx, di = M.door[i];
+  if (di >= 0) { const d = doors[di]; if (d.open < 0.95) { openDoor(d, false); return false; } }
+  return enemyPassable(cx, cy);
+}
+function patrol(e, dt, D) {
+  const cx = e.x | 0, cy = e.y | 0;
+  if (e.tx < 0) {
+    const tries = [[e.dx, e.dy], [-e.dy, e.dx], [e.dy, -e.dx], [-e.dx, -e.dy]];
+    for (const [ddx, ddy] of tries) {
+      const nx = cx + ddx, ny = cy + ddy; const i = ny * M.w + nx;
+      if (M.door[i] >= 0 && !doors[M.door[i]].lock) { e.dx = ddx; e.dy = ddy; e.tx = nx; e.ty = ny; break; }
+      if (enemyPassable(nx, ny)) { e.dx = ddx; e.dy = ddy; e.tx = nx; e.ty = ny; break; }
+    }
+    if (e.tx < 0) { e.moving = false; return; }
+  }
+  if (!stepCell(e, e.tx, e.ty)) { e.moving = false; if (M.door[e.ty * M.w + e.tx] < 0) e.tx = -1; return; }
+  if (moveToward(e, e.tx + 0.5, e.ty + 0.5, D.speed * 0.6, dt)) e.tx = -1;
+  else if (e.blockT > 0.6) { e.blockT = 0; e.dx = -e.dx; e.dy = -e.dy; e.tx = (e.x | 0) + e.dx; e.ty = (e.y | 0) + e.dy; if (!enemyPassable(e.tx, e.ty)) e.tx = -1; }
+  e.facing = Math.atan2(e.dy, e.dx);
+}
+function chase(e, dt, D, dist) {
+  const stopAt = D.melee ? 0.75 : 1.3;
+  if (dist < stopAt) { e.moving = false; e.tx = -1; return; }
+  if (e.tx < 0) {
+    const cx = e.x | 0, cy = e.y | 0, here = M.dist[cy * M.w + cx];
+    let bestI = -1, bestV = here < 32767 ? here : 32767;
+    const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].sort(() => Math.random() - 0.5);
+    for (const [ddx, ddy] of opts) {
+      const nx = cx + ddx, ny = cy + ddy; if (nx < 0 || ny < 0 || nx >= M.w || ny >= M.h) continue;
+      const v = M.dist[ny * M.w + nx];
+      if (v < bestV) { bestV = v; bestI = ny * M.w + nx; }
+    }
+    if (bestI < 0) {
+      // ingen väg: gå rakt mot spelaren om det går
+      e.moving = false;
+      const sx = P.x - e.x, sy = P.y - e.y, l = Math.hypot(sx, sy);
+      if (l > 0.01) { const nx = e.x + sx / l * D.speed * dt, ny = e.y + sy / l * D.speed * dt; if (!solidR(nx, ny, 0.25)) { e.x = nx; e.y = ny; e.moving = true; } }
+      return;
+    }
+    e.tx = bestI % M.w; e.ty = (bestI / M.w) | 0;
+  }
+  if (!stepCell(e, e.tx, e.ty)) { e.moving = false; if (M.door[e.ty * M.w + e.tx] < 0) e.tx = -1; return; }
+  if (moveToward(e, e.tx + 0.5, e.ty + 0.5, D.speed, dt)) e.tx = -1;
+  else if (e.blockT > 0.5) {
+    // står någon i vägen: väck den och prova en annan grannruta
+    e.blockT = 0;
+    for (const o of enemies) if (o !== e && (o.state === 'stand' || o.state === 'patrol') && Math.hypot(o.x - e.x, o.y - e.y) < 1) alertEnemy(o);
+    const cx = e.x | 0, cy = e.y | 0, opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => enemyPassable(cx + a, cy + b) && (cx + a !== e.tx || cy + b !== e.ty));
+    if (opts.length) { const [a, b] = opts[(Math.random() * opts.length) | 0]; e.tx = cx + a; e.ty = cy + b; } else e.tx = -1;
+  }
+}
+function enemyShoot(e, D) {
+  const dist = Math.hypot(P.x - e.x, P.y - e.y);
+  if (D.melee) {
+    Snd.play('dog', volTo(e.x, e.y), panTo(e.x, e.y));
+    if (dist < 1.3 && Math.random() < 0.75) hurtPlayer(4 + Math.random() * 12, e);
+    return;
+  }
+  Snd.play('eshot', volTo(e.x, e.y), panTo(e.x, e.y));
+  if (!losClear(e.x, e.y, P.x, P.y)) return;
+  let chance = Math.max(0.12, 1 - dist / 18) * (D.acc || 1);
+  if (P.moving > 0.8 && down('ShiftLeft', 'ShiftRight')) chance *= 0.7;
+  if (Math.random() > chance) return;
+  const dmg = dist < 2 ? 10 + Math.random() * 16 : dist < 5 ? 6 + Math.random() * 12 : 3 + Math.random() * 9;
+  hurtPlayer(D.boss ? dmg * 0.7 : dmg, e);
+}
+function updateEnemy(e, dt) {
+  const D = EDEF[e.t];
+  e.anim += dt;
+  if (e.state === 'dead') return;
+  if (e.state === 'dying') { e.st += dt; if (e.st >= (D.boss ? 1.2 : 0.45)) e.state = 'dead'; return; }
+  e.moving = false;
+  if (e.state === 'pain') { e.st -= dt; if (e.st <= 0) { e.state = 'chase'; e.cool = 0.15 + Math.random() * 0.35; } return; }
+  const dx = P.x - e.x, dy = P.y - e.y, dist = Math.hypot(dx, dy);
+  if (e.state === 'stand' || e.state === 'patrol') {
+    e.look -= dt;
+    if (e.look <= 0) { e.look = 0.15; if (canSee(e, dist, dx, dy)) { alertEnemy(e); return; } }
+    if (e.state === 'patrol') patrol(e, dt, D);
+    return;
+  }
+  if (e.state === 'react') { e.st -= dt; e.facing = Math.atan2(dy, dx); if (e.st <= 0) { e.state = 'chase'; e.tx = -1; e.cool = 0; } return; }
+  if (e.state === 'attack') {
+    e.facing = Math.atan2(dy, dx);
+    e.st -= dt;
+    if (e.st <= 0) {
+      if (e.phase === 'aim') { e.phase = 'fire'; enemyShoot(e, D); e.shots--; e.st = 0.09; }
+      else if (e.shots > 0 && (D.melee || losClear(e.x, e.y, P.x, P.y))) { e.phase = 'aim'; e.st = Math.max(0.01, D.rate - 0.09); }
+      else { e.state = 'chase'; e.cool = D.cool * (0.6 + Math.random() * 0.8); e.tx = -1; }
+    }
+    return;
+  }
+  // jakt
+  e.cool -= dt;
+  if (D.melee) {
+    if (dist < 1.1 && e.cool <= 0) { e.state = 'attack'; e.phase = 'aim'; e.st = D.aim; e.shots = 1; return; }
+  } else if (e.cool <= 0 && dist < 24) {
+    if (losClear(e.x, e.y, P.x, P.y)) {
+      const chance = dist < 3 ? 0.95 : dist < 8 ? 0.7 : 0.4;
+      if (Math.random() < chance) { e.state = 'attack'; e.phase = 'aim'; e.st = D.aim; e.shots = D.burst; e.tx = -1; return; }
+    }
+    e.cool = 0.25;
+  }
+  chase(e, dt, D, dist);
+}
+
+// ---------- Banans slut ----------
+function levelComplete() {
+  Snd.play('exit');
+  const time = stats.time;
+  const pct = (a, b) => b ? Math.round(a * 100 / b) : 100;
+  const k = pct(stats.kills, stats.killsT), s = pct(stats.secrets, stats.secretsT), e = pct(stats.ev, stats.evT);
+  let bonus = 0;
+  if (time < M.L.par) bonus += Math.round((M.L.par - time) * 50);
+  if (k === 100) bonus += 10000; if (s === 100) bonus += 10000; if (e === 100) bonus += 10000;
+  G.tally = { k, s, e, time, par: M.L.par, bonus, shown: { k: 0, s: 0, e: 0, b: 0 }, t: 0 };
+  G.mode = 'tally'; G.modeT = 0;
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
+// ---------- Huvudloop ----------
+let lastTS = 0;
+function frame(ts) {
+  const dt = Math.min(0.05, (ts - lastTS) / 1000 || 0.016); lastTS = ts;
+  G.t += dt; G.modeT += dt;
+  G.flash = Math.max(0, G.flash - dt * 9);
+  G.msgT = Math.max(0, G.msgT - dt);
+  switch (G.mode) {
+    case 'play':
+      stats.time += dt;
+      updatePlayer(dt);
+      updateDoors(dt); updatePushwalls(dt);
+      flowT -= dt; if (flowT <= 0) { updateFlow(); flowT = 0.2; }
+      for (const e of enemies) updateEnemy(e, dt);
+      renderWorld(); drawSnow(dt); drawWeapon(); drawOverlays();
+      if (G.showMap) drawAutomap();
+      drawHUD();
+      break;
+    case 'dying': {
+      G.deathT += dt;
+      if (G.killer && G.deathT < 0.8) {
+        let da = Math.atan2(G.killer.y - P.y, G.killer.x - P.x) - P.a; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU;
+        P.a += da * Math.min(1, dt * 5);
+      }
+      for (const e of enemies) if (e.state === 'attack') { e.state = 'chase'; e.cool = 5; }
+      renderWorld(); drawSnow(dt);
+      drawDeath();
+      drawHUD();
+      if (G.deathT > 2.6) afterDeath();
+      break;
+    }
+    case 'paused':
+      renderWorld(); drawHUD(); drawMenu();
+      break;
+    default:
+      // menyer över en långsamt roterande bakgrund
+      if (M) {
+        if (G.mode !== 'briefing' && G.mode !== 'tally') P.a += dt * 0.08;
+        updateDoors(dt);
+        renderWorld(); drawSnow(dt);
+        ctx.fillStyle = 'rgba(4,6,12,0.55)'; ctx.fillRect(0, 0, W, VH);
+        ctx.fillStyle = '#05080d'; ctx.fillRect(0, VH, W, HUDH);
+      }
+      drawMenu();
+  }
+  requestAnimationFrame(frame);
+}
+// slumpvis upplösning av skärmen i rött när spelaren faller
+let fizzle = null, fizzleN = 0;
+function drawDeath() {
+  const cell = Math.max(2, Math.round(W / 160)), cols = Math.ceil(W / cell), rows = Math.ceil(VH / cell), n = cols * rows;
+  if (!fizzle || fizzleN !== n) {
+    fizzleN = n; fizzle = new Uint32Array(n); for (let i = 0; i < n; i++) fizzle[i] = i;
+    for (let i = n - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; const t = fizzle[i]; fizzle[i] = fizzle[j]; fizzle[j] = t; }
+  }
+  const k = Math.min(1, Math.max(0, (G.deathT - 0.6) / 1.4));
+  ctx.fillStyle = '#7a0000';
+  const m = (n * k) | 0;
+  if (k >= 1) ctx.fillRect(0, 0, W, VH);
+  else if (m > 0) {
+    ctx.beginPath();
+    for (let i = 0; i < m; i++) { const c = fizzle[i]; ctx.rect((c % cols) * cell, ((c / cols) | 0) * cell, cell, cell); }
+    ctx.fill();
+  }
+  ctx.fillStyle = `rgba(120,0,0,${Math.min(0.4, G.deathT * 0.4)})`; ctx.fillRect(0, 0, W, VH);
+}
+function afterDeath() {
+  if (G.lives > 0) {
+    G.lives--; G.score = G.levelScore; G.nextLife = G.levelNextLife; resetPlayerForLife(); loadLevel(G.level); G.mode = 'play'; message('Försök igen.');
+  } else { G.mode = 'gameover'; G.modeT = 0; G.hasGame = false; }
+}
+
+// ---------- Menyer och skärmar ----------
+function startGame() {
+  G.score = 0; G.lives = 3; G.nextLife = 40000; G.level = 0; G.hasGame = true;
+  P = newPlayer();
+  G.mode = 'briefing'; G.modeT = 0;
+  loadLevel(0);
+  Snd.startMusic(0);
+}
+function beginLevel() {
+  G.mode = 'play'; G.modeT = 0; G.showMap = false; G.pauseFrom = null;
+  P.a = M.startA; G.levelScore = G.score; G.levelNextLife = G.nextLife;
+  message(`${M.L.title}: ${M.L.name}`);
+}
+function nextLevel() {
+  if (G.level + 1 >= LEVELS.length) { G.mode = 'victory'; G.modeT = 0; G.hasGame = false; return; }
+  G.level++; P.keys = { '3': false, '4': false };
+  loadLevel(G.level); G.mode = 'briefing'; G.modeT = 0; Snd.startMusic(G.level);
+}
+function menuItems() {
+  if (G.mode === 'title') return ['Nytt spel', 'Kontroller', `Grafik: ${QUALITY[qIdx].name}`, `Musik: ${Snd.musicOn ? 'På' : 'Av'}`, 'Om spelet'];
+  if (G.mode === 'diff') return DIFFS.map(d => d.name);
+  if (G.mode === 'paused') return ['Fortsätt', `Grafik: ${QUALITY[qIdx].name}`, `Musik: ${Snd.musicOn ? 'På' : 'Av'}`, 'Avsluta till huvudmenyn'];
+  return [];
+}
+function menuSelect() {
+  const it = menuItems()[G.menu] || '';
+  Snd.play('menu');
+  if (G.mode === 'title') {
+    if (it === 'Nytt spel') { G.mode = 'diff'; G.menu = G.diff; }
+    else if (it === 'Kontroller') G.mode = 'help';
+    else if (it.startsWith('Grafik')) setQuality((qIdx + 1) % QUALITY.length);
+    else if (it.startsWith('Musik')) Snd.toggleMusic();
+    else if (it === 'Om spelet') G.mode = 'about';
+  } else if (G.mode === 'diff') { G.diff = G.menu; startGame(); }
+  else if (G.mode === 'paused') {
+    if (it === 'Fortsätt') { G.mode = G.pauseFrom === 'briefing' ? 'briefing' : 'play'; G.pauseFrom = null; }
+    else if (it.startsWith('Grafik')) setQuality((qIdx + 1) % QUALITY.length);
+    else if (it.startsWith('Musik')) Snd.toggleMusic();
+    else { G.hasGame = false; toTitle(); }
+  }
+}
+function toTitle() {
+  G.mode = 'title'; G.menu = 0; G.modeT = 0;
+  P = newPlayer(); loadLevel(0); P.x = 19.5; P.y = 17.2; P.a = -1.2;
+}
+function textCenter(t, y, size, col, weight) {
+  const s = W / 640; ctx.font = `${weight || 700} ${Math.round(size * s)}px ${FONT}`; ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(0,0,0,0.6)'; ctx.fillText(t, W / 2 + 2 * s, y * s + 2 * s);
+  ctx.fillStyle = col || '#eef'; ctx.fillText(t, W / 2, y * s);
+}
+function wrapText(t, y, size, maxW, col) {
+  const s = W / 640; ctx.font = `500 ${Math.round(size * s)}px ${FONT}`; ctx.textAlign = 'center';
+  const words = t.split(' '); let line = ''; const lines = [];
+  for (const w of words) { const tt = line ? line + ' ' + w : w; if (ctx.measureText(tt).width > maxW * s) { lines.push(line); line = w; } else line = tt; }
+  if (line) lines.push(line);
+  lines.forEach((l, i) => { ctx.fillStyle = col || '#cdd6e4'; ctx.fillText(l, W / 2, (y + i * size * 1.45) * s); });
+  return y + lines.length * size * 1.45;
+}
+function drawTitleLogo(y) {
+  const s = W / 640;
+  ctx.save(); ctx.textAlign = 'center';
+  ctx.font = `900 ${Math.round(58 * s)}px ${FONT}`;
+  ctx.shadowColor = 'rgba(220,40,30,0.8)'; ctx.shadowBlur = 24 * s;
+  const gr = ctx.createLinearGradient(0, (y - 50) * s, 0, y * s); gr.addColorStop(0, '#ffe8c8'); gr.addColorStop(1, '#d8a050');
+  ctx.fillStyle = gr; ctx.fillText('STADSHOLMEN', W / 2, y * s);
+  ctx.shadowBlur = 0;
+  ctx.font = `800 ${Math.round(15 * s)}px ${FONT}`; ctx.fillStyle = '#c8d8f0'; ctx.fillText('3 D   ·   O P E R A T I O N   J Ä R N K O R P E N', W / 2, (y + 24) * s);
+  ctx.restore();
+}
+function drawMenu() {
+  const s = W / 640;
+  if (G.mode === 'paused') { ctx.fillStyle = 'rgba(4,6,12,0.6)'; ctx.fillRect(0, 0, W, VH); textCenter('PAUS', 110, 34, '#ffe8c8', 900); }
+  if (G.mode === 'title') {
+    drawTitleLogo(110);
+  }
+  if (G.mode === 'title' || G.mode === 'diff' || G.mode === 'paused') {
+    const items = menuItems();
+    if (G.mode === 'diff') textCenter('Välj svårighetsgrad', 120, 20, '#ffe8c8', 800);
+    const y0 = G.mode === 'title' ? 175 : 165;
+    items.forEach((it, i) => {
+      const sel = i === G.menu, y = y0 + i * 30;
+      if (sel) {
+        const gr = ctx.createLinearGradient(W / 2 - 160 * s, 0, W / 2 + 160 * s, 0);
+        gr.addColorStop(0, 'rgba(47,111,192,0)'); gr.addColorStop(0.5, 'rgba(47,111,192,0.55)'); gr.addColorStop(1, 'rgba(47,111,192,0)');
+        ctx.fillStyle = gr; ctx.fillRect(W / 2 - 160 * s, (y - 19) * s, 320 * s, 26 * s);
+      }
+      textCenter(it, y, sel ? 19 : 17, sel ? '#ffffff' : '#9fb0c8', sel ? 800 : 600);
+    });
+    textCenter('↑ ↓ välj   ·   Enter bekräfta   ·   Esc tillbaka', 372, 11, '#7f8ea4', 500);
+  }
+  if (G.mode === 'help') {
+    textCenter('KONTROLLER', 60, 24, '#ffe8c8', 900);
+    const rows = [
+      ['Piltangenter ↑ ↓ / W S', 'Gå framåt / bakåt'], ['Piltangenter ← →', 'Vrid'], ['A D  eller  Alt + ← →', 'Sidsteg'],
+      ['F  /  vänster musknapp  /  Ctrl', 'Skjut'], ['Mellanslag  /  E', 'Öppna dörr, skjut lönnvägg, dra spaken'],
+      ['Shift', 'Spring'], ['1 – 4  /  mushjul', 'Byt vapen'], ['Tab', 'Karta'], ['Klicka i spelet', 'Musstyrning (Esc släpper)'],
+      ['M', 'Musik av/på'], ['Esc', 'Paus'],
+    ];
+    ctx.textAlign = 'left';
+    rows.forEach(([k, v], i) => {
+      const y = (100 + i * 24) * s;
+      ctx.font = `700 ${Math.round(13 * s)}px ${FONT}`; ctx.fillStyle = '#ffd890'; ctx.textAlign = 'right'; ctx.fillText(k, W / 2 - 12 * s, y);
+      ctx.font = `500 ${Math.round(13 * s)}px ${FONT}`; ctx.fillStyle = '#d8e0ec'; ctx.textAlign = 'left'; ctx.fillText(v, W / 2 + 12 * s, y);
+    });
+    textCenter('Tips: Ctrl + W stänger fliken i webbläsaren. Skjut med F eller musen om du går med WASD.', 372, 11, '#e0a070', 600);
+  }
+  if (G.mode === 'about') {
+    textCenter('OM SPELET', 70, 24, '#ffe8c8', 900);
+    let y = wrapText('Stadsholmen 3D är ett fristående spel i stil med 90-talets korridorskjutare. Grafik, banor, ljud och musik är gjorda från grunden och genereras i webbläsaren.', 110, 13, 480);
+    y = wrapText('Den högerextrema terrorcellen Järnkorpen planerar ett attentat. Du är insatsoperatör och skickas in i Gamla stan en snöig decembernatt. Cellen och dess symbol är påhittade.', y + 14, 13, 480);
+    wrapText('Tryck Enter eller Esc för att gå tillbaka.', y + 22, 12, 480, '#7f8ea4');
+  }
+  if (G.mode === 'briefing') {
+    ctx.fillStyle = 'rgba(4,6,12,0.85)'; ctx.fillRect(0, 0, W, H);
+    textCenter(M.L.title.toUpperCase(), 110, 16, '#7fb0f0', 800);
+    textCenter(M.L.name, 150, 40, '#ffe8c8', 900);
+    const y = wrapText(M.L.brief, 195, 14, 460);
+    textCenter(`Svårighetsgrad: ${DIFFS[G.diff].name}`, y + 22, 12, '#9fb0c8', 600);
+    if (G.modeT % 1 < 0.7) textCenter('Tryck Enter för att börja', y + 60, 15, '#ffffff', 700);
+  }
+  if (G.mode === 'tally') drawTally();
+  if (G.mode === 'gameover') {
+    ctx.fillStyle = 'rgba(40,0,0,0.75)'; ctx.fillRect(0, 0, W, H);
+    textCenter('UPPDRAGET MISSLYCKADES', 170, 30, '#ff8070', 900);
+    textCenter(`Poäng: ${G.score}`, 215, 18, '#ffe8c8', 700);
+    if (G.modeT > 1 && G.modeT % 1 < 0.7) textCenter('Tryck Enter', 280, 14, '#fff', 600);
+  }
+  if (G.mode === 'victory') {
+    ctx.fillStyle = 'rgba(4,8,16,0.85)'; ctx.fillRect(0, 0, W, H);
+    textCenter('UPPDRAGET SLUTFÖRT', 120, 32, '#ffe8c8', 900);
+    const y = wrapText('Korpen är oskadliggjord och Järnkorpens nätverk kartlagt med bevisen du samlade in. Attentatet stoppades. Över Gamla stan har det slutat snöa, och de första tunnelbanetågen går över Söderström.', 165, 14, 470);
+    textCenter(`Slutpoäng: ${G.score}`, y + 30, 22, '#ffd060', 800);
+    if (G.modeT > 1.5 && G.modeT % 1 < 0.7) textCenter('Tryck Enter', y + 75, 14, '#fff', 600);
+  }
+}
+function drawTally() {
+  const T = G.tally; T.t += 1 / 60;
+  ctx.fillStyle = 'rgba(4,6,12,0.88)'; ctx.fillRect(0, 0, W, H);
+  textCenter(`${M.L.title} avklarat`, 80, 16, '#7fb0f0', 800);
+  textCenter(M.L.name, 118, 34, '#ffe8c8', 900);
+  // räkna upp
+  const step = (key, target) => { if (T.shown[key] < target) { T.shown[key] = Math.min(target, T.shown[key] + (key === 'b' ? 400 : 2)); if ((G.modeT * 30 | 0) % 2) Snd.play('tally', 0.6); return false; } return true; };
+  let done = step('k', T.k) && step('s', T.s) && step('e', T.e) && step('b', T.bonus);
+  const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+  const rows = [['Nedkämpade', T.shown.k + ' %'], ['Hemliga utrymmen', T.shown.s + ' %'], ['Bevis', T.shown.e + ' %'], ['Tid', fmt(T.time)], ['Riktvärde', fmt(T.par)], ['Bonus', String(T.shown.b)]];
+  const s = W / 640;
+  rows.forEach(([k, v], i) => {
+    const y = (170 + i * 28) * s;
+    ctx.font = `700 ${Math.round(16 * s)}px ${FONT}`; ctx.textAlign = 'right'; ctx.fillStyle = '#c8d4e8'; ctx.fillText(k, W / 2 - 10 * s, y);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#ffd890'; ctx.fillText(v, W / 2 + 10 * s, y);
+  });
+  if (done && !T.added) { T.added = true; addScore(T.bonus); }
+  if (done && G.modeT % 1 < 0.7) textCenter('Tryck Enter', 360, 14, '#fff', 600);
+  T.done = done;
+}
+
+// ---------- Inmatning ----------
+const PREVENT = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab', 'AltLeft', 'AltRight', 'ControlLeft', 'ControlRight', 'KeyS']);
+addEventListener('keydown', e => {
+  Snd.init();
+  if (PREVENT.has(e.code) || (e.ctrlKey && e.code !== 'KeyR')) e.preventDefault();
+  if (e.repeat && G.mode !== 'play') { if (!['ArrowUp', 'ArrowDown'].includes(e.code)) return; }
+  keys[e.code] = true;
+  const ok = e.code === 'Enter' || e.code === 'NumpadEnter' || (e.code === 'Space' && G.mode !== 'play');
+  switch (G.mode) {
+    case 'play':
+      if (e.repeat) return;
+      if (e.code === 'Space' || e.code === 'KeyE') useAction();
+      else if (e.code === 'Escape' || e.code === 'KeyP') { G.mode = 'paused'; G.menu = 0; G.pauseFrom = 'play'; if (document.pointerLockElement) document.exitPointerLock(); }
+      else if (e.code === 'Tab') G.showMap = !G.showMap;
+      else if (e.code === 'KeyM') { const on = Snd.toggleMusic(); message(on ? 'Musik på' : 'Musik av'); }
+      else if (/^Digit[1-4]$/.test(e.code)) selectWeapon(+e.code[5] - 1);
+      break;
+    case 'title': case 'diff': case 'paused': {
+      const n = menuItems().length;
+      if (e.code === 'ArrowUp' || e.code === 'KeyW') { G.menu = (G.menu + n - 1) % n; Snd.play('menu', 0.5); }
+      else if (e.code === 'ArrowDown' || e.code === 'KeyS') { G.menu = (G.menu + 1) % n; Snd.play('menu', 0.5); }
+      else if (ok) menuSelect();
+      else if (e.code === 'Escape') {
+        if (G.mode === 'diff') { G.mode = 'title'; G.menu = 0; }
+        else if (G.mode === 'paused') { G.mode = G.pauseFrom === 'briefing' ? 'briefing' : 'play'; G.pauseFrom = null; }
+      }
+      break;
+    }
+    case 'help': case 'about': if (ok || e.code === 'Escape') { G.mode = 'title'; Snd.play('menu'); } break;
+    case 'briefing': if (ok) beginLevel(); else if (e.code === 'Escape') { G.mode = 'paused'; G.menu = 0; G.pauseFrom = 'briefing'; } break;
+    case 'tally':
+      if (ok) {
+        const T = G.tally;
+        if (!T.done) { T.shown = { k: T.k, s: T.s, e: T.e, b: T.bonus }; }
+        else nextLevel();
+      }
+      break;
+    case 'gameover': if (ok && G.modeT > 1) toTitle(); break;
+    case 'victory': if (ok && G.modeT > 1.5) toTitle(); break;
+  }
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouseFire = false; });
+canvas.addEventListener('mousedown', e => {
+  Snd.init();
+  if (G.mode !== 'play') return;
+  if (!document.pointerLockElement && canvas.requestPointerLock) { try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) { /* musstyrning saknas, tangentbordet räcker */ } }
+  if (e.button === 0) mouseFire = true;
+});
+addEventListener('mouseup', e => { if (e.button === 0) mouseFire = false; });
+document.addEventListener('pointerlockchange', () => { pointerLocked = document.pointerLockElement === canvas; if (!pointerLocked) mouseFire = false; });
+addEventListener('mousemove', e => { if (pointerLocked && G.mode === 'play') mouseDX += e.movementX; });
+canvas.addEventListener('wheel', e => {
+  if (G.mode !== 'play') return; e.preventDefault();
+  const dir = e.deltaY > 0 ? 1 : -1; let i = P.cur;
+  for (let k = 0; k < 4; k++) { i = (i + dir + 4) % 4; if (P.weapons[i] && (i === 0 || P.ammo > 0)) { selectWeapon(i); break; } }
+}, { passive: false });
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+// Ctrl+W kan inte stoppas av sidan, men webbläsaren frågar först om ett spel pågår
+addEventListener('beforeunload', e => { if (G.hasGame) { e.preventDefault(); e.returnValue = ''; } });
+
+// ---------- Start ----------
+function boot() {
+  setQuality(1);
+  ctx.fillStyle = '#05080d'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#c8d8f0'; ctx.font = `700 20px ${FONT}`; ctx.textAlign = 'center'; ctx.fillText('Bygger Gamla stan…', W / 2, H / 2);
+  setTimeout(() => {
+    Tex.init(); Spr.init();
+    toTitle();
+    requestAnimationFrame(t => { lastTS = t; requestAnimationFrame(frame); });
+  }, 30);
+}
+boot();
