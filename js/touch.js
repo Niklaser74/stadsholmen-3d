@@ -7,7 +7,13 @@
   const layer = document.getElementById('touch');
   const stick = document.getElementById('stick'), knob = document.getElementById('knob');
   const STICK_R = () => Math.min(innerWidth, innerHeight) * 0.15;
-  const LOOK = 2.4;          // radianer per skärmbredd ≈ LOOK * 0.0024 * bredd
+  // Vridning: 5 radianer per skärmbredd vid lugna drag, upp till dubbelt vid snabba svep.
+  const LOOK = 5.0;
+  function look(dx) {
+    const v = Math.abs(dx) / innerWidth;              // andel av skärmbredden sedan förra händelsen
+    const gain = 1 + Math.min(1, v * 25);
+    mouseDX += dx * LOOK * gain / 0.0024 / innerWidth; // game.js vrider 0.0024 rad per mouseDX-enhet
+  }
   let stickId = null, sx = 0, sy = 0, lookId = null, lx = 0, fireId = null, fx = 0;
 
   function key(code) {
@@ -81,7 +87,7 @@
   });
   layer.addEventListener('pointermove', e => {
     if (e.pointerId === stickId) moveStick(e.clientX, e.clientY);
-    else if (e.pointerId === lookId && G.mode === 'play') { mouseDX += (e.clientX - lx) * LOOK / 0.0024 / innerWidth; lx = e.clientX; }
+    else if (e.pointerId === lookId && G.mode === 'play') { look(e.clientX - lx); lx = e.clientX; }
   });
   function end(e) {
     if (e.pointerId === stickId) resetStick();
@@ -107,7 +113,7 @@
   // dra på skjutknappen för att sikta medan man skjuter
   fire.addEventListener('pointermove', e => {
     if (e.pointerId !== fireId || G.mode !== 'play') return;
-    mouseDX += (e.clientX - fx) * LOOK / 0.0024 / innerWidth; fx = e.clientX;
+    look(e.clientX - fx); fx = e.clientX;
   });
   button('b-use', () => key('Space'));
   button('b-map', () => key('Tab'));
