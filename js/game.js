@@ -1183,7 +1183,8 @@ function drawMenu() {
   if (G.mode === 'about') {
     textCenter('OM SPELET', 70, 24, '#ffe8c8', 900);
     let y = wrapText('Stadsholmen 3D är ett fristående spel i stil med 90-talets korridorskjutare. Grafik, banor, ljud och musik är gjorda från grunden och genereras i webbläsaren.', 110, 13, 480);
-    y = wrapText('Den högerextrema terrorcellen Järnkorpen planerar ett attentat. Du är insatsoperatör och skickas in i Gamla stan en snöig decembernatt. Cellen och dess symbol är påhittade.', y + 14, 13, 480);
+    y = wrapText('Den högerextrema terrorcellen Järnkorpen planerar ett attentat. Du är insatsoperatör och skickas in i Gamla stan en snöig decembernatt, och sedan vidare till Robertsholm utanför Hofors. Cellen och dess symbol är påhittade.', y + 14, 13, 480);
+    y = wrapText('Banan Robertsholm bygger på kartdata från OpenStreetMap: © OpenStreetMap-bidragsgivare, ODbL (openstreetmap.org/copyright).', y + 14, 12, 480, '#9fb0c8');
     wrapText(IS_TOUCH ? 'Tryck för att gå tillbaka.' : 'Tryck Enter eller Esc för att gå tillbaka.', y + 22, 12, 480, '#7f8ea4');
   }
   if (G.mode === 'briefing') {
@@ -1204,7 +1205,7 @@ function drawMenu() {
   if (G.mode === 'victory') {
     ctx.fillStyle = 'rgba(4,8,16,0.85)'; ctx.fillRect(0, 0, W, H);
     textCenter('UPPDRAGET SLUTFÖRT', 120, 32, '#ffe8c8', 900);
-    const y = wrapText('Korpen är oskadliggjord och Järnkorpens nätverk kartlagt med bevisen du samlade in. Attentatet stoppades. Över Gamla stan har det slutat snöa, och de första tunnelbanetågen går över Söderström.', 165, 14, 470);
+    const y = wrapText('Korpen är oskadliggjord, vapenförrådet i Robertsholm tömt och Järnkorpens nätverk kartlagt med bevisen du samlade in. Attentatet stoppades. Över Gamla stan har det slutat snöa, och de första tunnelbanetågen går över Söderström.', 165, 14, 470);
     textCenter(`Slutpoäng: ${G.score}`, y + 30, 22, '#ffd060', 800);
     if (G.modeT > 1.5 && G.modeT % 1 < 0.7) textCenter(OK_TXT, y + 75, 14, '#fff', 600);
   }

@@ -1,6 +1,6 @@
 # Stadsholmen 3D – Operation Järnkorpen
 
-Raycaster-FPS i Gamla stan i Stockholm, i klassisk stil. En polisinsatsstyrka slår ut den påhittade terrorcellen Järnkorpen på tre banor: Stortorget, Källarvalven och Slottsbacken.
+Raycaster-FPS i Gamla stan i Stockholm, i klassisk stil. En polisinsatsstyrka slår ut den påhittade terrorcellen Järnkorpen på fyra banor: Stortorget, Källarvalven, Slottsbacken och Robertsholm utanför Hofors.
 
 All grafik, musik och ljud genereras procedurellt i webbläsaren. Spelet har inga beroenden och kräver ingen build.
 
@@ -33,5 +33,19 @@ python -m http.server 8743 --bind 127.0.0.1
 ## Banvalidering
 
 ```
-node tools/check-levels.js
+node tools/check-levels.js            # alla banor i js/levels.js
+node tools/check-levels.js bana.json  # en enskild bana
 ```
+
+## Banor ur riktig kartdata
+
+`tools/osm-to-level.js` bygger en bana ur OpenStreetMap. Skriptet hämtar byggnader, vägar, järnväg, vatten och markanvändning via Overpass API och rastrerar dem till ett rutnät (2–4 m per ruta, högst 48×48). Banan skrivs ut som rektangel- och punktoperationer för `LEVELS`. Skriptet placerar start, dörrar, ett låst inre rum med utgångsspaken, röda nyckelkortet, ett lönnrum, fiender, föremål, lyktor och granar. Det provar nya slumpfrön tills banan klarar `check-levels.js`.
+
+```
+node tools/osm-to-level.js --center 60.57030,16.26787 --cell 4 --size 48 \
+  --name Robertsholm --title "Uppdrag 4" --cache tools/osm/robertsholm.json --preview --js
+```
+
+Rådatan cachas i `--cache`-filen, med multipolygonerna hopsatta och klippta mot utsnittet, så banan går att bygga om utan nätverk. `--refresh` hämtar på nytt. Där OSM saknar villor hittar skriptet på hus längs bostadsgatorna (`--synth auto|on|off`). Banan Robertsholm är genererad så och sedan handjusterad; handjusteringen ligger sist i dess `ops`.
+
+Använd OpenStreetMap, inte Google Maps. Googles villkor förbjuder att man härleder eget innehåll ur deras kartor, medan OSM:s licens (ODbL) tillåter det mot attribution. Kartdata © OpenStreetMap-bidragsgivare, https://www.openstreetmap.org/copyright.
