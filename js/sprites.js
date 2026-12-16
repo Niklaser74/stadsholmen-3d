@@ -24,105 +24,9 @@ function shadeOverlay(g, light) {
   gr.addColorStop(0, `rgba(255,235,210,${light})`); gr.addColorStop(0.45, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.38)');
   g.fillStyle = gr; g.fillRect(0, 0, SPR, SPR); g.restore();
 }
-// Fiktiv symbol för terrorcellen "Järnkorpen": en stiliserad korp. Ingen verklig symbol.
-function raven(g, x, y, s, col) {
-  g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = col; g.beginPath();
-  g.moveTo(-10, -2); g.quadraticCurveTo(-4, -6, 0, -2); g.quadraticCurveTo(4, -6, 10, -2);
-  g.quadraticCurveTo(4, -1, 2, 2); g.lineTo(1, 6); g.lineTo(-1, 6); g.lineTo(-2, 2); g.quadraticCurveTo(-4, -1, -10, -2);
-  g.fill(); g.beginPath(); g.arc(0, -3.5, 1.8, 0, 7); g.fill(); g.restore();
-}
 
 const Spr = (() => {
   const S = {};
-
-  // ---------- Människofigur ----------
-  function human(g, o, pose, f) {
-    const walk = pose === 'walk';
-    const ph = walk ? [0, 1, 0, -1][f] : 0;
-    const aim = pose === 'aim' || pose === 'fire';
-    g.save();
-    if (o.wide) { g.translate(64, 124); g.scale(o.wide, 1); g.translate(-64, -124); }
-    if (pose === 'pain') { g.translate(64, 124); g.rotate(-0.08); g.translate(-61, -124); }
-    // ben
-    const lf = 56 + ph * 7, rf = 72 - ph * 7;
-    limb(g, 58, 84, lf, 117 - (ph > 0 ? 3 : 0), 12, o.pants);
-    limb(g, 70, 84, rf, 117 - (ph < 0 ? 3 : 0), 12, o.pants);
-    ell(g, lf - 1, 120 - (ph > 0 ? 3 : 0), 8, 4.5, o.boots);
-    ell(g, rf + 1, 120 - (ph < 0 ? 3 : 0), 8, 4.5, o.boots);
-    // rock / överkropp
-    g.fillStyle = o.coat; g.beginPath();
-    const hem = o.longcoat ? 106 : 88;
-    g.moveTo(43, 46); g.quadraticCurveTo(64, 38, 85, 46); g.lineTo(83, 70); g.lineTo(o.longcoat ? 86 : 81, hem);
-    g.lineTo(o.longcoat ? 42 : 47, hem); g.lineTo(45, 70); g.closePath(); g.fill();
-    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(63, 48, 2, hem - 50);
-    if (o.vest) {
-      rrect(g, 49, 50, 30, 30, 4, o.vest);
-      for (let i = 0; i < 3; i++) rrect(g, 51 + i * 9, 66, 8, 11, 2, 'rgba(0,0,0,0.35)');
-      g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(49, 50, 30, 3);
-    }
-    if (o.plate) {
-      rrect(g, 47, 49, 34, 32, 6, o.plate);
-      raven(g, 64, 63, 1.15, '#b01818');
-    }
-    g.fillStyle = o.belt || '#151515'; g.fillRect(46, 84, 36, 4);
-    // huvud
-    g.fillStyle = o.mask; g.fillRect(59, 36, 10, 9);
-    ell(g, 64, 29, 10, 12, o.mask);
-    if (o.helmet) {
-      g.fillStyle = o.helmet; g.beginPath(); g.ellipse(64, 25, 12, 10, 0, Math.PI, 0); g.fill(); g.fillRect(52, 24, 24, 4);
-      rrect(g, 55, 26, 18, 7, 3, '#0c0c0e'); g.fillStyle = 'rgba(120,160,200,0.5)'; g.fillRect(57, 27, 6, 2);
-    } else {
-      g.fillStyle = o.skin; g.fillRect(56, 26, 16, 6);
-      g.fillStyle = '#101010'; g.fillRect(58.5, 27.5, 3, 3); g.fillRect(66.5, 27.5, 3, 3);
-      if (pose === 'fire') { g.fillStyle = 'rgba(255,200,120,0.35)'; g.fillRect(55, 20, 18, 22); }
-    }
-    // armar och vapen
-    const sleeve = o.coat;
-    if (!aim) {
-      limb(g, 46, 50, 47, 70 + ph * 2, 10, sleeve);
-      limb(g, 82, 50, 81, 68 - ph * 2, 10, sleeve);
-      limb(g, 47, 70 + ph * 2, 58, 77, 9, sleeve);
-      limb(g, 81, 68 - ph * 2, 71, 73, 9, sleeve);
-      ell(g, 59, 77, 4, 4, o.gloves); ell(g, 71, 73, 4, 4, o.gloves);
-      if (o.gun === 'pistol') { rrect(g, 66, 74, 6, 12, 1, '#1a1a1c'); g.fillStyle = '#2c2c30'; g.fillRect(66, 74, 6, 3); }
-      else {
-        g.save(); g.translate(64, 74); g.rotate(-0.42);
-        const L = o.gun === 'mg' ? 64 : 54;
-        rrect(g, -L / 2, -4, L, 8, 2, '#1c1c1e'); g.fillStyle = '#2e2e32'; g.fillRect(-L / 2, -4, L, 2);
-        rrect(g, -6, 3, 7, o.gun === 'mg' ? 14 : 11, 1, '#121214');
-        if (o.gun === 'mg') rrect(g, -18, 3, 14, 12, 2, '#3a3a2a');
-        g.fillStyle = '#121214'; g.fillRect(L / 2 - 2, -2, 8, 3);
-        g.restore();
-      }
-      if (o.armband) { g.save(); g.translate(46, 58); g.fillStyle = '#b01818'; g.fillRect(-6, -3, 12, 6); raven(g, 0, 0, 0.35, '#111'); g.restore(); }
-    } else {
-      // armar framåt mot betraktaren
-      limb(g, 46, 50, 54, 60, 10, sleeve); limb(g, 82, 50, 74, 60, 10, sleeve);
-      limb(g, 54, 60, 61, 60, 9, sleeve); limb(g, 74, 60, 67, 60, 9, sleeve);
-      if (o.gun === 'pistol') {
-        rrect(g, 57, 52, 14, 14, 3, '#1a1a1c'); ell(g, 64, 57, 2.6, 2.6, '#000');
-      } else {
-        rrect(g, 72, 46, 10, 30, 3, '#1a1a1c'); // kolv vid axeln
-        rrect(g, o.gun === 'mg' ? 52 : 55, 48, o.gun === 'mg' ? 24 : 18, o.gun === 'mg' ? 20 : 16, 3, '#1c1c1e');
-        if (o.gun === 'mg') rrect(g, 52, 66, 14, 10, 2, '#3a3a2a');
-        ell(g, 64, 55, 3.4, 3.4, '#000');
-      }
-      ell(g, 60, 62, 4, 4, o.gloves); ell(g, 68, 62, 4, 4, o.gloves);
-      if (o.armband) { g.fillStyle = '#b01818'; g.fillRect(44, 52, 10, 5); }
-    }
-    shadeOverlay(g, 0.22);
-    if (pose === 'fire') {
-      const fg = g.createRadialGradient(64, 55, 1, 64, 55, 18);
-      fg.addColorStop(0, 'rgba(255,255,240,1)'); fg.addColorStop(0.3, 'rgba(255,220,90,0.95)'); fg.addColorStop(0.7, 'rgba(255,120,20,0.6)'); fg.addColorStop(1, 'rgba(255,80,0,0)');
-      g.fillStyle = fg; g.beginPath();
-      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, rr = i % 2 ? 7 : 18; g.lineTo(64 + Math.cos(a) * rr, 55 + Math.sin(a) * rr); }
-      g.closePath(); g.fill();
-    }
-    if (pose === 'pain') {
-      ell(g, 60, 60, 5, 4, 'rgba(160,0,0,0.9)'); ell(g, 67, 66, 3, 3, 'rgba(140,0,0,0.85)');
-    }
-    g.restore();
-  }
 
   function dog(g, pose, f) {
     const bite = pose === 'bite';
@@ -234,15 +138,13 @@ const Spr = (() => {
     return out;
   }
 
-  function enemySet(o, isDog) {
-    const set = {};
-    const mk = (pose, f) => sprCanvas(g => isDog ? dog(g, pose, f) : human(g, o, pose, f));
+  function dogSet() {
+    const set = {}, mk = (pose, f) => sprCanvas(g => dog(g, pose, f));
     const standC = mk('stand', 0);
     set.stand = finalizeSprite(standC);
     set.walk = [0, 1, 2, 3].map(f => finalizeSprite(mk('walk', f)));
-    set.aim = finalizeSprite(mk(isDog ? 'bite' : 'aim', 0));
-    set.fire = isDog ? set.aim : finalizeSprite(mk('fire', 0), [[44, 36, 84, 74, 170]]);
-    set.pain = finalizeSprite(isDog ? mk('stand', 0) : mk('pain', 0));
+    set.aim = finalizeSprite(mk('bite', 0)); set.fire = set.aim;
+    set.pain = finalizeSprite(mk('stand', 0));
     const fall = fallFrames(standC, true);
     set.die = fall.slice(0, 3); set.dead = fall[3];
     return set;
@@ -359,25 +261,30 @@ const Spr = (() => {
       g.fillStyle = '#101010'; g.fillRect(44, -2, 14, 4); g.fillStyle = '#333'; g.fillRect(20, 5, 2, 10); g.fillRect(26, 5, 2, 10);
       g.restore();
     },
-    e: g => { // USB-minne
-      rrect(g, 56, 108, 18, 8, 2, '#2050a0'); g.fillStyle = '#c0c4c8'; g.fillRect(50, 110, 6, 4);
-      g.fillStyle = '#80b0ff'; g.fillRect(70, 110, 2, 2);
+    e: g => { // konservburk
+      rrect(g, 54, 100, 20, 22, 2, '#a8a8a0'); g.fillStyle = '#b8401c'; g.fillRect(54, 104, 20, 14);
+      g.fillStyle = '#f0e0b0'; g.fillRect(58, 108, 12, 6); ell(g, 64, 100, 10, 2.5, '#c8c8c0');
     },
-    u: g => { // hårddisk
-      rrect(g, 46, 100, 36, 22, 3, '#2a2c30'); rrect(g, 48, 102, 32, 18, 2, '#3a3e44');
-      g.fillStyle = '#40ff80'; g.fillRect(74, 116, 3, 2); g.fillStyle = '#88909a'; g.fillRect(52, 106, 18, 2);
+    u: g => { // ficklampa
+      g.save(); g.translate(64, 114); g.rotate(-0.3);
+      rrect(g, -18, -5, 28, 10, 3, '#2a2a2e'); rrect(g, 8, -8, 12, 16, 2, '#3a3a40');
+      ell(g, 20, 0, 2.5, 7, '#fff4c0'); g.fillStyle = '#c0a040'; g.fillRect(-6, -5, 4, 10);
+      g.restore();
     },
-    l: g => { // laptop
-      g.fillStyle = '#2a2c30'; g.beginPath(); g.moveTo(40, 122); g.lineTo(88, 122); g.lineTo(82, 112); g.lineTo(46, 112); g.fill();
-      rrect(g, 46, 84, 36, 28, 2, '#1a1c20');
-      const sg = g.createLinearGradient(0, 86, 0, 110); sg.addColorStop(0, '#5ab0ff'); sg.addColorStop(1, '#2060c0');
-      g.fillStyle = sg; g.fillRect(48, 86, 32, 24);
-      g.fillStyle = '#e0f0ff'; for (let i = 0; i < 5; i++) g.fillRect(51, 89 + i * 4, 10 + (i * 7 % 14), 1.5);
+    l: g => { // nödradio med vev
+      rrect(g, 42, 94, 44, 28, 4, '#c05018'); rrect(g, 46, 98, 22, 20, 2, '#2a2a2a');
+      g.fillStyle = '#555'; for (let y = 100; y < 116; y += 3) g.fillRect(48, y, 18, 1.5);
+      ell(g, 77, 104, 5, 5, '#e8e8e8'); ell(g, 77, 104, 2, 2, '#333'); g.fillStyle = '#d8d8d8'; g.fillRect(84, 78, 2, 18);
+      g.fillStyle = '#ffd040'; g.fillRect(72, 114, 10, 3);
     },
-    s: g => { // pärm med bevis
-      rrect(g, 46, 92, 34, 30, 2, '#802020'); g.fillStyle = '#f0ece0'; g.fillRect(80, 94, 4, 26);
-      g.fillStyle = '#f0ece0'; g.fillRect(52, 100, 22, 8); g.fillStyle = '#802020'; g.font = 'bold 6px sans-serif'; g.fillText('BEVIS', 53, 106.5);
-      g.fillStyle = '#c0a040'; g.fillRect(46, 114, 34, 2);
+    s: g => { // karta över säkra platser
+      g.save(); g.translate(64, 112); g.rotate(-0.12);
+      g.fillStyle = '#e8e0c8'; g.fillRect(-22, -12, 44, 22);
+      g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(-8, -12, 2, 22); g.fillRect(7, -12, 2, 22);
+      g.strokeStyle = '#3a70b0'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-20, 4); g.quadraticCurveTo(-4, -8, 18, 0); g.stroke();
+      g.strokeStyle = '#555'; g.beginPath(); g.moveTo(-18, -8); g.lineTo(16, 8); g.stroke();
+      g.strokeStyle = '#c02020'; g.lineWidth = 2; g.beginPath(); g.moveTo(9, -6); g.lineTo(15, 0); g.moveTo(15, -6); g.lineTo(9, 0); g.stroke();
+      g.restore();
     },
     j: g => { // extra liv: guldmedalj med stjärna
       g.fillStyle = '#2050a0'; g.beginPath(); g.moveTo(56, 86); g.lineTo(72, 86); g.lineTo(68, 100); g.lineTo(60, 100); g.fill();
@@ -569,21 +476,18 @@ const Spr = (() => {
   };
 
   S.init = () => {
-    const recruit = { coat: '#3a4230', pants: '#2c3650', boots: '#121212', mask: '#141414', skin: '#d8a888', gloves: '#1a1a1a', gun: 'pistol', armband: true };
-    const milis = { coat: '#3e423c', pants: '#2e322c', boots: '#121212', mask: '#3a3a3a', skin: '#d0a080', gloves: '#151515', gun: 'rifle', vest: '#1c1e1a', armband: true };
-    const elite = { coat: '#18181a', pants: '#141416', boots: '#0c0c0c', mask: '#101010', skin: '#c89878', gloves: '#0e0e0e', gun: 'rifle', vest: '#26282a', helmet: '#1e2020', armband: true };
-    const boss = { coat: '#141214', pants: '#18181a', boots: '#0a0a0a', mask: '#0e0e0e', skin: '#c09070', gloves: '#0a0a0a', gun: 'mg', plate: '#2a2a2e', helmet: '#141416', longcoat: true, wide: 1.25 };
-    S.enemy = { g: enemySet(recruit), m: enemySet(milis), o: enemySet(elite), Z: enemySet(boss), d: enemySet(null, true) };
-    // zombier för zombieprovet: vanlig (stickad tröja), tung (bruksarbetare i overall), snabb (tunn jacka)
-    S.zombie = {
+    // smittade: vanlig (stickad tröja), tung (bruksarbetare i overall), snabb (tunn jacka) och jätten på Slottsbacken
+    S.enemy = {
       g: zombieSet({ top: '#5a5248', sleeve: '#544c42', pants: '#2c3446', shoes: '#1a1816', skin: '#9aa28e', hair: '#2a2420', eyes: '#d8d0a0', tilt: 0.22, lean: 0.07, stripe: '#6e2a24' }),
       m: zombieSet({ top: '#2c3a52', sleeve: '#2c3a52', pants: '#2c3a52', shoes: '#141210', skin: '#8e977f', cap: '#9a7a20', eyes: '#e0d890', tilt: 0.08, lean: 0.04, wide: 1.25, jacket: '#c06a1a' }),
       o: zombieSet({ top: '#3a2a2a', sleeve: '#2e2222', pants: '#1e1e22', shoes: '#101010', skin: '#a7ad9a', hair: '#6a5a40', eyes: '#f0e8b0', tilt: 0.3, lean: 0.16 }),
+      Z: zombieSet({ top: '#4a4038', sleeve: '#3e352e', pants: '#2a2622', shoes: '#0e0c0a', skin: '#86907a', eyes: '#ff9060', tilt: 0.05, lean: 0.03, wide: 1.55, jacket: '#26201c' }),
+      d: dogSet(),
     };
     S.statics = {};
     for (const k in statics) S.statics[k] = finalizeSprite(sprCanvas(statics[k]), k === 'L' ? [[50, 8, 78, 31, 120]] : k === 'H' ? [[52, 10, 76, 29, 120]] : k === 'T' ? [[20, 10, 108, 100, 200]] : null);
     S.pickups = {};
-    for (const k in pickups) S.pickups[k] = finalizeSprite(sprCanvas(pickups[k]), k === 'l' ? [[48, 86, 80, 110, 60]] : k === 'u' ? [[74, 116, 77, 118, 60]] : null);
+    for (const k in pickups) S.pickups[k] = finalizeSprite(sprCanvas(pickups[k]), k === 'l' ? [[72, 114, 82, 117, 60]] : k === 'u' ? [[79, 99, 88, 117, 80]] : null);
     S.weapons = [
       [0, 1, 2, 3].map(knife),
       [0, 1, 2].map(pistol),

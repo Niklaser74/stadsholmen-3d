@@ -36,29 +36,22 @@ const DIFFS = [
   { name: 'Insatsstyrkan', dmg: 1.0, hp: 1.0, react: 1.0 },
   { name: 'Mardröm i Gamla stan', dmg: 1.4, hp: 1.25, react: 0.75 },
 ];
+// fienderna är smittade: de går fram och slår. Hundarna är smittade hundar, Z är jätten på Slottsbacken.
+// drop = chansen att den tappar ett litet magasin
 const EDEF = {
-  g: { spr: 'g', hp: 25, speed: 1.3, score: 100, burst: 1, rate: 0.35, aim: 0.45, cool: 1.4, react: 0.6, drop: true, acc: 1.0, sound: 'alert' },
-  m: { spr: 'm', hp: 50, speed: 1.45, score: 200, burst: 3, rate: 0.13, aim: 0.4, cool: 1.5, react: 0.5, drop: true, acc: 0.85, sound: 'alert' },
-  o: { spr: 'o', hp: 80, speed: 2.1, score: 500, burst: 2, rate: 0.16, aim: 0.3, cool: 1.0, react: 0.35, drop: true, acc: 1.1, sound: 'alert' },
-  d: { spr: 'd', hp: 10, speed: 3.3, score: 200, burst: 1, rate: 0.3, aim: 0.18, cool: 0.6, react: 0.25, drop: false, melee: true, sound: 'dog' },
-  Z: { spr: 'Z', hp: 900, speed: 1.1, score: 5000, burst: 10, rate: 0.085, aim: 0.5, cool: 1.1, react: 0.3, drop: false, acc: 0.75, boss: true, sound: 'alert' },
+  g: { spr: 'g', hp: 45, speed: 0.8, score: 100, burst: 1, rate: 0.5, aim: 0.55, cool: 1.1, react: 0.9, drop: 0.25, melee: true, zombie: true, dmg: [8, 16], reach: 1.25, sound: 'zgroan', die: 'zdie', bite: 'zbite' },
+  m: { spr: 'm', hp: 120, speed: 0.6, score: 250, burst: 1, rate: 0.6, aim: 0.75, cool: 1.4, react: 1.1, drop: 0.25, melee: true, zombie: true, dmg: [14, 26], reach: 1.35, wide: 0.28, sound: 'zgroan', die: 'zdie', bite: 'zbite' },
+  o: { spr: 'o', hp: 30, speed: 2.3, score: 200, burst: 1, rate: 0.35, aim: 0.3, cool: 0.8, react: 0.4, drop: 0.25, melee: true, zombie: true, dmg: [5, 11], reach: 1.15, sound: 'zgroan', die: 'zdie', bite: 'zbite' },
+  d: { spr: 'd', hp: 10, speed: 3.3, score: 200, burst: 1, rate: 0.3, aim: 0.18, cool: 0.6, react: 0.25, drop: 0, melee: true, sound: 'dog' },
+  Z: { spr: 'Z', hp: 900, speed: 0.75, score: 5000, burst: 1, rate: 0.7, aim: 0.6, cool: 1.0, react: 0.3, drop: 0, melee: true, zombie: true, boss: true, dmg: [20, 34], reach: 1.6, sound: 'zgroan', die: 'bossdie', bite: 'zbite' },
 };
-// zombieprov: ?zombie i adressen (eller zombies: true i en bana) gör fienderna till zombier som går
-// fram och slår i stället för att skjuta. ?bana=N startar på bana N. Hundar och bossen är oförändrade.
+// ?bana=N i adressen startar på bana N
 const URLQ = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new Map();
-const ZOMBIE_URL = URLQ.has('zombie');
-const ZDEF = {
-  g: { spr: 'g', hp: 45, speed: 0.8, score: 100, burst: 1, rate: 0.5, aim: 0.55, cool: 1.1, react: 0.9, drop: false, melee: true, dmg: [8, 16], reach: 1.25, sound: 'zgroan', die: 'zdie', bite: 'zbite' },
-  m: { spr: 'm', hp: 120, speed: 0.6, score: 250, burst: 1, rate: 0.6, aim: 0.75, cool: 1.4, react: 1.1, drop: false, melee: true, dmg: [14, 26], reach: 1.35, wide: 0.28, sound: 'zgroan', die: 'zdie', bite: 'zbite' },
-  o: { spr: 'o', hp: 30, speed: 2.3, score: 200, burst: 1, rate: 0.35, aim: 0.3, cool: 0.8, react: 0.4, drop: false, melee: true, dmg: [5, 11], reach: 1.15, sound: 'zgroan', die: 'zdie', bite: 'zbite' },
-};
-const zombieOn = () => ZOMBIE_URL || !!(M && M.L && M.L.zombies);
-const edefOf = t => (zombieOn() && ZDEF[t]) || EDEF[t];
-const ED = e => edefOf(e.t);
+const ED = e => EDEF[e.t];
 const ENEMY_CHARS = { g: ['g', 'stand'], h: ['g', 'patrol'], m: ['m', 'stand'], n: ['m', 'patrol'], d: ['d', 'patrol'], o: ['o', 'stand'], Z: ['Z', 'stand'] };
 const STATIC_CHARS = 'LHWTOFKJIUQ', BLOCKERS = 'LWTOFKJIU';
 const PICKUP_CHARS = 'fxcwkeulsj34';
-const EVIDENCE = { e: [100, 'USB-minne'], u: [500, 'Hårddisk'], l: [1000, 'Laptop'], s: [5000, 'Pärm med bevis'] };
+const EVIDENCE = { e: [100, 'Konservburk'], u: [500, 'Ficklampa'], l: [1000, 'Nödradio'], s: [5000, 'Karta över säkra platser'] };
 const WEP = [
   { name: 'Kniv', rate: 0.42, auto: false, sound: 'knife', frames: 4 },
   { name: 'Tjänstepistol', rate: 0.3, auto: false, sound: 'pistol', frames: 3 },
@@ -107,7 +100,7 @@ function loadLevel(i) {
       doors.push({ x, y, idx, vert: isW(x, y - 1) && isW(x, y + 1), lock: ch === 'D' ? 0 : +ch, open: 0, state: 0, timer: 0 });
     } else if ('^>v<'.includes(ch)) start = [x, y, { '^': -Math.PI / 2, '>': 0, 'v': Math.PI / 2, '<': Math.PI }[ch]];
     else if (ch in ENEMY_CHARS) {
-      const [t, st] = ENEMY_CHARS[ch], D = edefOf(t);
+      const [t, st] = ENEMY_CHARS[ch], D = EDEF[t];
       enemies.push({ t, x: x + 0.5, y: y + 0.5, hp: Math.round(D.hp * DIFFS[G.diff].hp), state: st, st: 0, anim: Math.random(), facing: 0,
         dx: 0, dy: 0, tx: -1, ty: -1, look: Math.random() * 0.2, cool: 0, phase: 'aim', shots: 0, moving: false, seen: false });
       stats.killsT++;
@@ -374,7 +367,7 @@ function renderWalls(px, py, dx, dy, plx, ply) {
 }
 
 function enemyTex(e) {
-  const D = ED(e), S = (zombieOn() && Spr.zombie && Spr.zombie[D.spr]) || Spr.enemy[D.spr];
+  const D = ED(e), S = Spr.enemy[D.spr];
   switch (e.state) {
     case 'dead': return S.dead;
     case 'dying': return S.die[Math.min(2, (e.st / (D.boss ? 0.4 : 0.15)) | 0)];
@@ -811,7 +804,7 @@ function pickup(t) {
     }
     case 'w': P.weapons[2] = true; P.ammo = Math.min(99, P.ammo + 6); if (P.best < 2) { P.best = 2; P.cur = 2; } Snd.play('weapon'); message('Automatkarbin Ak 5C'); P.grinT = 2; break;
     case 'k': P.weapons[3] = true; P.ammo = Math.min(99, P.ammo + 20); P.best = 3; P.cur = 3; Snd.play('weapon'); message('Kulspruta Ksp 90'); P.grinT = 2.5; break;
-    case 'e': case 'u': case 'l': case 's': addScore(EVIDENCE[ch][0]); stats.ev++; Snd.play('treasure'); message(`Bevis: ${EVIDENCE[ch][1]} +${EVIDENCE[ch][0]}`); if (ch === 's' || ch === 'l') P.grinT = 1.2; break;
+    case 'e': case 'u': case 'l': case 's': addScore(EVIDENCE[ch][0]); stats.ev++; Snd.play('treasure'); message(`Fynd: ${EVIDENCE[ch][1]} +${EVIDENCE[ch][0]}`); if (ch === 's' || ch === 'l') P.grinT = 1.2; break;
     case 'j': G.lives++; P.health = 100; P.ammo = Math.min(99, P.ammo + 25); Snd.play('life'); message('Medalj: extra liv!'); P.grinT = 2; break;
     case '3': P.keys['3'] = true; Snd.play('key'); message('Rött nyckelkort'); break;
     case '4': P.keys['4'] = true; Snd.play('key'); message('Blått nyckelkort'); break;
@@ -865,8 +858,8 @@ function hurtEnemy(e, dmg) {
   if (e.hp <= 0) {
     e.state = 'dying'; e.st = 0; stats.kills++; addScore(D.score);
     Snd.play(D.die || (D.boss ? 'bossdie' : (e.t === 'd' ? 'dogdie' : 'edie')), volTo(e.x, e.y), panTo(e.x, e.y));
-    if (D.drop) things.push({ kind: 'pickup', ch: 'c', x: e.x, y: e.y, taken: false, small: true });
-    if (D.boss) message('Korpen är stoppad! Ta dig till utgången.');
+    if (D.drop && Math.random() < D.drop) things.push({ kind: 'pickup', ch: 'c', x: e.x, y: e.y, taken: false, small: true });
+    if (D.boss) message('Jätten har fallit! Ta dig till utgången.');
     return;
   }
   if (e.state === 'stand' || e.state === 'patrol' || e.state === 'react') Snd.play(D.sound, volTo(e.x, e.y), panTo(e.x, e.y));
@@ -979,7 +972,7 @@ function updateEnemy(e, dt) {
   const dx = P.x - e.x, dy = P.y - e.y, dist = Math.hypot(dx, dy);
   if (e.state === 'stand' || e.state === 'patrol') {
     e.look -= dt;
-    if (e.look <= 0) { e.look = 0.15; if (canSee(e, dist, dx, dy) || (D.die === 'zdie' && dist < 4 && losClear(e.x, e.y, P.x, P.y))) { alertEnemy(e); return; } }
+    if (e.look <= 0) { e.look = 0.15; if (canSee(e, dist, dx, dy) || (D.zombie && dist < 4 && losClear(e.x, e.y, P.x, P.y))) { alertEnemy(e); return; } }
     if (e.state === 'patrol') patrol(e, dt, D);
     return;
   }
@@ -996,7 +989,7 @@ function updateEnemy(e, dt) {
   }
   // jakt
   e.cool -= dt;
-  if (D.die === 'zdie') { e.groan = (e.groan === undefined ? Math.random() * 4 : e.groan) - dt; if (e.groan <= 0) { e.groan = 3 + Math.random() * 5; Snd.play('zgroan', volTo(e.x, e.y) * 0.8, panTo(e.x, e.y)); } }
+  if (D.zombie) { e.groan = (e.groan === undefined ? Math.random() * 4 : e.groan) - dt; if (e.groan <= 0) { e.groan = 3 + Math.random() * 5; Snd.play('zgroan', volTo(e.x, e.y) * 0.8, panTo(e.x, e.y)); } }
   if (D.melee) {
     if (dist < 1.1 && e.cool <= 0) { e.state = 'attack'; e.phase = 'aim'; e.st = D.aim; e.shots = 1; return; }
   } else if (e.cool <= 0 && dist < 24) {
@@ -1107,7 +1100,7 @@ function startGame() {
 function beginLevel() {
   G.mode = 'play'; G.modeT = 0; G.showMap = false; G.pauseFrom = null;
   P.a = M.startA; G.levelScore = G.score; G.levelNextLife = G.nextLife;
-  message(`${M.L.title}: ${M.L.name}${zombieOn() ? ' (zombieprov)' : ''}`);
+  message(`${M.L.title}: ${M.L.name}`);
 }
 function nextLevel() {
   if (G.level + 1 >= LEVELS.length) { G.mode = 'victory'; G.modeT = 0; G.hasGame = false; return; }
@@ -1162,7 +1155,7 @@ function drawTitleLogo(y) {
   const gr = ctx.createLinearGradient(0, (y - 50) * s, 0, y * s); gr.addColorStop(0, '#ffe8c8'); gr.addColorStop(1, '#d8a050');
   ctx.fillStyle = gr; ctx.fillText('STADSHOLMEN', W / 2, y * s);
   ctx.shadowBlur = 0;
-  ctx.font = `800 ${Math.round(15 * s)}px ${FONT}`; ctx.fillStyle = '#c8d8f0'; ctx.fillText('3 D   ·   O P E R A T I O N   J Ä R N K O R P E N', W / 2, (y + 24) * s);
+  ctx.font = `800 ${Math.round(15 * s)}px ${FONT}`; ctx.fillStyle = '#c8d8f0'; ctx.fillText('3 D   ·   S I S T A   T Å G E T   N O R R U T', W / 2, (y + 24) * s);
   ctx.restore();
 }
 function drawMenu() {
@@ -1210,7 +1203,7 @@ function drawMenu() {
   if (G.mode === 'about') {
     textCenter('OM SPELET', 70, 24, '#ffe8c8', 900);
     let y = wrapText('Stadsholmen 3D är ett fristående spel i stil med 90-talets korridorskjutare. Grafik, banor, ljud och musik är gjorda från grunden och genereras i webbläsaren.', 110, 13, 480);
-    y = wrapText('Den högerextrema terrorcellen Järnkorpen planerar ett attentat. Du är insatsoperatör och skickas in i Gamla stan en snöig decembernatt, och sedan med nattåget vidare till Robertsholm utanför Hofors. Cellen och dess symbol är påhittade.', y + 14, 13, 480);
+    y = wrapText('En smitta bryter ut i Stockholm en snöig decembernatt. Du är polis i Gamla stan när de första smittade går till anfall. Ta dig genom staden och ombord på nattåget norrut, vidare till Robertsholm utanför Hofors, där det ska finnas en nödsändare. Smittan, tågbolaget Nordstjärnan och händelserna är påhittade.', y + 14, 13, 480);
     y = wrapText('Banan Robertsholm bygger på kartdata från OpenStreetMap (© OpenStreetMap-bidragsgivare, openstreetmap.org/copyright) och husdata från Microsoft Global ML Building Footprints, båda under ODbL.', y + 14, 12, 480, '#9fb0c8');
     wrapText(IS_TOUCH ? 'Tryck för att gå tillbaka.' : 'Tryck Enter eller Esc för att gå tillbaka.', y + 22, 12, 480, '#7f8ea4');
   }
@@ -1225,14 +1218,14 @@ function drawMenu() {
   if (G.mode === 'tally') drawTally();
   if (G.mode === 'gameover') {
     ctx.fillStyle = 'rgba(40,0,0,0.75)'; ctx.fillRect(0, 0, W, H);
-    textCenter('UPPDRAGET MISSLYCKADES', 170, 30, '#ff8070', 900);
+    textCenter('DU KLARADE DIG INTE', 170, 30, '#ff8070', 900);
     textCenter(`Poäng: ${G.score}`, 215, 18, '#ffe8c8', 700);
     if (G.modeT > 1 && G.modeT % 1 < 0.7) textCenter(OK_TXT, 280, 14, '#fff', 600);
   }
   if (G.mode === 'victory') {
     ctx.fillStyle = 'rgba(4,8,16,0.85)'; ctx.fillRect(0, 0, W, H);
-    textCenter('UPPDRAGET SLUTFÖRT', 120, 32, '#ffe8c8', 900);
-    const y = wrapText('Korpen är oskadliggjord, vapenförrådet i Robertsholm tömt och Järnkorpens nätverk kartlagt med bevisen du samlade in. Attentatet stoppades. Över Gamla stan har det slutat snöa, och de första tunnelbanetågen går över Söderström.', 165, 14, 470);
+    textCenter('NÖDSÄNDAREN GÅR UT', 120, 32, '#ffe8c8', 900);
+    const y = wrapText('Nödsändaren i Robertsholm hörs över hela Gästrikland. I gryningen kommer svaret: ett räddningståg är på väg från Gävle, och de överlevande i Hofors samlas vid stationen. Smittan är inte över, men ni är inte ensamma längre. Det har slutat snöa.', 165, 14, 470);
     textCenter(`Slutpoäng: ${G.score}`, y + 30, 22, '#ffd060', 800);
     if (G.modeT > 1.5 && G.modeT % 1 < 0.7) textCenter(OK_TXT, y + 75, 14, '#fff', 600);
   }
@@ -1246,7 +1239,7 @@ function drawTally() {
   const step = (key, target) => { if (T.shown[key] < target) { T.shown[key] = Math.min(target, T.shown[key] + (key === 'b' ? 400 : 2)); if ((G.modeT * 30 | 0) % 2) Snd.play('tally', 0.6); return false; } return true; };
   let done = step('k', T.k) && step('s', T.s) && step('e', T.e) && step('b', T.bonus);
   const fmt = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-  const rows = [['Nedkämpade', T.shown.k + ' %'], ['Hemliga utrymmen', T.shown.s + ' %'], ['Bevis', T.shown.e + ' %'], ['Tid', fmt(T.time)], ['Riktvärde', fmt(T.par)], ['Bonus', String(T.shown.b)]];
+  const rows = [['Nedkämpade', T.shown.k + ' %'], ['Hemliga utrymmen', T.shown.s + ' %'], ['Fynd', T.shown.e + ' %'], ['Tid', fmt(T.time)], ['Riktvärde', fmt(T.par)], ['Bonus', String(T.shown.b)]];
   const s = W / 640;
   rows.forEach(([k, v], i) => {
     const y = (170 + i * 28) * s;

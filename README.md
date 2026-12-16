@@ -1,6 +1,6 @@
-# Stadsholmen 3D – Operation Järnkorpen
+# Stadsholmen 3D – Sista tåget norrut
 
-Raycaster-FPS i Gamla stan i Stockholm, i klassisk stil. En polisinsatsstyrka slår ut den påhittade terrorcellen Järnkorpen på fyra banor: Stortorget, Källarvalven, Slottsbacken och Robertsholm utanför Hofors.
+Raycaster-FPS i klassisk stil. En smitta bryter ut i Stockholm en snöig decembernatt, och du tar dig som polis från Gamla stan med nattåget norrut till Robertsholm utanför Hofors. Fem banor: Stortorget, Källarvalven, Slottsbacken, Regionaltåget och Robertsholm. De smittade går fram och slår; skott lockar fler. `?bana=N` i adressen startar på bana N.
 
 All grafik, musik och ljud genereras procedurellt i webbläsaren. Spelet har inga beroenden och kräver ingen build.
 

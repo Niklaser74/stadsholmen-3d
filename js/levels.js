@@ -14,7 +14,7 @@
 const LEVELS = [
   {
     name: 'Stortorget', title: 'Uppdrag 1', w: 40, h: 30, fill: 'P',
-    brief: 'Järnkorpen har tagit över kvarteren runt Stortorget. Hitta det röda nyckelkortet och ta dig ut genom servicegången i det röda huset vid Österlånggatan.',
+    brief: 'Smittan sprider sig genom kvarteren runt Stortorget, och gatorna är redan fulla av smittade. Hitta det röda nyckelkortet och ta dig ut genom servicegången i det röda huset vid Österlånggatan.',
     outFloor: 'cobbleSnow', inFloor: 'planks', inCeil: 'beams', snow: true, par: 150,
     fog: [14, 18, 34], fogD: 0.075, ambOut: [70, 78, 112], ambIn: [62, 56, 50],
     ops: [
@@ -49,7 +49,7 @@ const LEVELS = [
   },
   {
     name: 'Källarvalven', title: 'Uppdrag 2', w: 32, h: 32, fill: 'B',
-    brief: 'Cellen har gömt vapen och servrar i medeltidsvalven under Prästgatan. Röda kortet öppnar arkivet, blå kortet leder vidare ut.',
+    brief: 'Gatorna ovan är stängda. Gå under jord genom medeltidsvalven under Prästgatan, där några smittade har tagit sig ner före dig. Röda kortet öppnar arkivet, blå kortet leder vidare ut.',
     outFloor: 'flags', inFloor: 'flags', inCeil: 'vault', snow: false, par: 180,
     fog: [10, 8, 7], fogD: 0.085, ambOut: [84, 74, 66], ambIn: [84, 74, 66],
     ops: [
@@ -79,7 +79,7 @@ const LEVELS = [
   },
   {
     name: 'Slottsbacken', title: 'Uppdrag 3', w: 36, h: 30, fill: 'G',
-    brief: 'Ledaren, kallad Korpen, har barrikaderat sig i slottets norra sal. Röda kortet finns i östra flygeln. Stoppa honom innan gryningen.',
+    brief: 'Evakueringen mot Centralen går genom slottet, men något stort har tagit sig in i norra salen och blockerar vägen. Röda kortet finns i östra flygeln. Fäll jätten och ta dig ut innan nattåget går.',
     outFloor: 'cobbleSnow', inFloor: 'marble', inCeil: 'palaceCeil', snow: true, par: 200,
     fog: [14, 18, 34], fogD: 0.065, ambOut: [72, 80, 116], ambIn: [70, 62, 56],
     ops: [
@@ -106,7 +106,7 @@ const LEVELS = [
     // Prototyp: regionaltåg i fem vagnar. Handbyggd. Vagnarna är 13 × 4 rutor invändigt.
     // Gavlar (M) mellan vagnarna, sidoväggar med fönster (N). Säten är bänkar (I) längs fönstren.
     name: 'Regionaltåget', title: 'Uppdrag 4', w: 71, h: 6, fill: 'N',
-    brief: 'Järnkorpen flyttar det sista av vapnen norrut med nattens regionaltåg mot Hofors. Ta dig framåt genom vagnarna. Röda kortet finns i bistron, det blå i resgodsvagnen. Dra i nödbromsen i förarhytten.',
+    brief: 'Du hann med Nordstjärnans sista nattåg norrut, men smittan följde med ombord. Föraren svarar inte. Ta dig framåt genom vagnarna; röda kortet finns i bistron, det blå i resgodsvagnen. Dra i nödbromsen i förarhytten innan tåget rusar förbi Hofors.',
     outFloor: 'cobble', inFloor: 'trainFloor', inCeil: 'trainCeil', snow: false, par: 120,
     fog: [10, 12, 18], fogD: 0.05, ambOut: [80, 80, 80], ambIn: [92, 90, 84],
     ops: [
@@ -148,7 +148,7 @@ const LEVELS = [
     // Hus: Microsoft Global ML Building Footprints (ODbL), förstorade och uppräta. Hälften av villorna slumpas till trähus.
     // --center 60.57102,16.27043 --cell 4 --size 48x48 --seed 1; OSM-data hämtad 2026-12-16
     name: 'Robertsholm', title: 'Uppdrag 5', w: 48, h: 48, fill: 'B',
-    brief: 'Korpen är stoppad, men Järnkorpens vapenförråd finns kvar i villaområdet i Robertsholm utanför Hofors. Röda kortet öppnar förrådet i söder, där det blå kortet till gården i sydväst ligger. Slå av spaken där.',
+    brief: 'Hofors station är övergiven. I villaområdet i Robertsholm finns ett förråd med förnödenheter och en nödsändare. Röda kortet öppnar förrådet i söder, där det blå kortet till gården i sydväst ligger. Slå på nödsändaren där.',
     tall: 2, outFloor: 'cobbleSnow', inFloor: 'planks', inCeil: 'beams', snow: true, par: 240,
     fog: [14,18,34], fogD: 0.075, ambOut: [70,78,112], ambIn: [62,56,50],
     ops: [
@@ -206,7 +206,7 @@ const LEVELS = [
       // --- handjustering ---
       // automatkarbinen i villan närmast starten
       ['s', 44, 13, 'w'],
-      // vapenförrådet i det stora huset i söder: låst med röda kortet, blå kortet längst in
+      // förrådet i det stora huset i söder: låst med röda kortet, blå kortet längst in
       ['r', 34, 40, 41, 46, 'B'], ['r', 35, 41, 40, 45, ','], ['s', 37, 40, '1'],
       ['s', 37, 43, 'H'], ['s', 35, 45, 'U'], ['s', 40, 41, 'U'],
       ['s', 35, 42, 'g'], ['s', 39, 42, 'o'], ['s', 36, 44, 'm'],
