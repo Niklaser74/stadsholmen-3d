@@ -16,6 +16,10 @@
 //   --synth auto|on|off  hitta på villor i bostadskvarter som saknar byggnader i OSM (standard auto)
 //   --ms               komplettera med Microsofts maskinritade huskonturer (ODbL) där OSM saknar hus
 //   --wood P           andel villor som blir trähus (V faluröd, E gul), standard 0.5; resten blir stenhus
+//   --review FIL       skriv en granskningslista (markdown) över husen: karta, gata, länkar och en
+//                      kolumn för material som fylls i för hand (röd, gul eller sten)
+//   --materials FIL    läs en ifylld granskningslista; husen får det angivna materialet i stället för
+//                      slumpen. Tomma rader slumpas som vanligt.
 //   --storeys N        våningar på fasader mot gatan, standard 2 (Gamla stan-banorna har 3)
 //   --min-house M      förstora små hus kring sin mittpunkt till minst M meter i sida (högst dubbla
 //                      storleken), så att villor får plats med ett rum innanför väggarna
@@ -51,6 +55,8 @@ function parseArgs(argv) {
     else if (k === '--ms') a.ms = true;
     else if (k === '--wood') a.wood = +v();
     else if (k === '--storeys') a.storeys = +v();
+    else if (k === '--review') a.review = v();
+    else if (k === '--materials') a.materials = v();
     else if (k === '--min-house') a.minHouse = +v();
     else if (k === '--out') a.out = v();
     else if (k === '--js') a.js = true;
@@ -299,7 +305,7 @@ function generate(raw, opt, debug = {}) {
       const hx = (alongX ? L : W) / 2, hy = (alongX ? W : L) / 2;
       polys = [{ outer: [[mx - hx, my - hy], [mx + hx, my - hy], [mx + hx, my + hy], [mx - hx, my + hy]], holes: [] }];
     }
-    const b = { tags: t, cells: [], synth: false, ms };
+    const b = { tags: t, cells: [], synth: false, ms, ...houseKey(el) };
     let clash = 0;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       let hit = 0;
@@ -416,6 +422,7 @@ function generate(raw, opt, debug = {}) {
     const RW = rng(opt.seed * 7919 + 17), share = opt.wood === undefined ? 0.5 : opt.wood;
     buildings.forEach(b => {
       const t = b.tags.building, roll = RW(), colour = RW();
+      b.stoneWall = b.wall; // väggen före slumpen, om granskningen säger sten
       if (!share || b.wall === 'C' || b.wall === 'G' || b.wall === 'B' || b.wall === '#' && ['train_station', 'transportation'].includes(t)) return;
       const villa = ['house', 'detached', 'semidetached_house', 'residential', 'yes', 'bungalow', 'cabin', 'farm', 'terrace'].includes(t);
       const outhouse = ['shed', 'barn', 'farm_auxiliary', 'garage', 'garages', 'stable'].includes(t);
@@ -424,6 +431,12 @@ function generate(raw, opt, debug = {}) {
       if (roll < p) b.wall = outhouse || colour < 0.7 ? 'V' : 'E';
     });
   }
+  // handgranskat material går före slumpen (--materials)
+  if (opt.materialMap) buildings.forEach(b => {
+    const m = b.key && opt.materialMap[b.key]; if (!m) return;
+    if (m === 'V' || m === 'E') b.wall = m;
+    else if (b.wall === 'V' || b.wall === 'E') b.wall = b.stoneWall === 'V' || b.stoneWall === 'E' ? 'R' : b.stoneWall;
+  });
 
   // ---------- teckenrutnät ----------
   const FILL = opt.fill || 'B';
@@ -701,7 +714,8 @@ function generate(raw, opt, debug = {}) {
     fog: [14, 18, 34], fogD: 0.07, ambOut: [70, 78, 112], ambIn: [62, 56, 50],
     ops: [...ops, ...entOps],
   };
-  const stats = { raster: rasterStr(), buildings: buildings.length, osmBuildings: buildings.filter(b => !b.synth).length, msBuildings: buildings.filter(b => b.ms).length, synth: buildings.filter(b => b.synth).length, open: openB.length, enemies: nEn, secret: !!secretB, key: !!keyB };
+  const houses = buildings.map((b, i) => ({ i, key: b.key, lat: b.lat, lon: b.lon, ms: b.ms, synth: b.synth, type: b.tags.building, name: b.tags.name || '', wall: b.wall, cells: b.cells.map(c => [c % w, (c / w) | 0]) }));
+  const stats = { houses, grid: g, raster: rasterStr(), buildings: buildings.length, osmBuildings: buildings.filter(b => !b.synth).length, msBuildings: buildings.filter(b => b.ms).length, synth: buildings.filter(b => b.synth).length, open: openB.length, enemies: nEn, secret: !!secretB, key: !!keyB };
   return { L, stats };
 }
 
@@ -747,6 +761,79 @@ ${lines.join('\n')}
   },`;
 }
 
+// stabil nyckel per hus: OSM-id, eller mittpunkten för Microsofts hus (som saknar id)
+function houseKey(el) {
+  const r = el.polys && el.polys[0] && el.polys[0].outer; if (!r || !r.length) return {};
+  const lat = r.reduce((s, p) => s + p[0], 0) / r.length, lon = r.reduce((s, p) => s + p[1], 0) / r.length;
+  const key = el.tags && el.tags.source === 'microsoft' ? `ms/${lat.toFixed(5)},${lon.toFixed(5)}` : `${el.type}/${el.id}`;
+  return { key, lat, lon };
+}
+
+const MATERIAL_WORDS = { röd: 'V', faluröd: 'V', trä: 'V', r: 'V', v: 'V', gul: 'E', g: 'E', e: 'E', sten: 'S', puts: 'S', tegel: 'S', s: 'S' };
+function readMaterials(file) {
+  const map = {}, bad = [];
+  for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const c = line.split('|').map(x => x.trim()); if (c.length < 4 || !/^\d+$/.test(c[1])) continue;
+    const key = c[c.length - 2].replace(/`/g, ''), word = c[2].toLowerCase();
+    if (!word) continue;
+    if (!MATERIAL_WORDS[word]) { bad.push(`hus ${c[1]}: "${c[2]}"`); continue; }
+    map[key] = MATERIAL_WORDS[word];
+  }
+  if (bad.length) process.stderr.write(`Okänt material (använd röd, gul eller sten), hoppar över: ${bad.join(', ')}\n`);
+  return map;
+}
+
+// granskningslista: varje verkligt hus får ett nummer på kartan och en rad att fylla i
+function writeReview(file, raw, res, a) {
+  const { houses, grid } = res.stats, L = res.L;
+  const corner = h => h.cells.reduce((m, c) => (c[1] < m[1] || (c[1] === m[1] && c[0] < m[0]) ? c : m));
+  // numrering uppifrån och ned i band om fyra rader, vänster till höger inom bandet
+  const list = houses.filter(h => h.key && !h.synth).sort((p, q) => { const a = corner(p), b = corner(q); return ((a[1] >> 2) - (b[1] >> 2)) || (a[0] - b[0]) || (a[1] - b[1]); });
+  const roads = raw.elements.filter(e => e.tags && e.tags.highway && e.tags.name && e.geometry);
+  const P = projector(list[0] ? list[0].lat : 0, list[0] ? list[0].lon : 0);
+  const street = h => { let best = null, bd = 1e9; const p = P(h); for (const r of roads) { const pts = r.geometry.map(P); for (let i = 1; i < pts.length; i++) { const d = segDist(p[0], p[1], pts[i - 1], pts[i]); if (d < bd) { bd = d; best = r.tags.name; } } } return best ? `${best} (${Math.round(bd)} m)` : ''; };
+  const WALL = { V: 'röd (slump)', E: 'gul (slump)' };
+  const map = [...Array(L.h)].map((_, y) => [...Array(L.w)].map((_, x) => { const ch = grid[y * L.w + x]; return ch === '.' ? '·' : ch === ',' ? ' ' : '#'; }));
+  // hus vägg i vägg får olika tecken, så att gränsen syns
+  const owner = new Map(); list.forEach((h, n) => h.cells.forEach(([x, y]) => owner.set(y * L.w + x, n)));
+  const shade = [];
+  list.forEach((h, n) => {
+    const near = new Set();
+    h.cells.forEach(([x, y]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { const o = owner.get((y + dy) * L.w + x + dx); if (o !== undefined && o !== n && shade[o] !== undefined) near.add(shade[o]); }));
+    shade[n] = [0, 1, 2, 3].find(c => !near.has(c)) || 0;
+    h.cells.forEach(([x, y]) => { if (map[y][x] === '#') map[y][x] = '▓▒░█'[shade[n]]; });
+  });
+  // numret skrivs i första lediga läge inom huset, uppifrån vänster
+  const used = new Set();
+  list.forEach((h, n) => {
+    const lbl = String(n + 1), mine = new Set(h.cells.map(([x, y]) => y * L.w + x));
+    const cells = [...h.cells].sort((p, q) => p[1] - q[1] || p[0] - q[0]);
+    const free = (x, y) => [...lbl].every((_, k) => mine.has(y * L.w + x + k) && !used.has(y * L.w + x + k));
+    const apart = (x, y) => !used.has(y * L.w + x - 1) && !used.has(y * L.w + x + lbl.length); // inga siffror kant i kant
+    const spot = cells.find(([x, y]) => free(x, y) && apart(x, y)) || cells.find(([x, y]) => free(x, y)) || cells[0];
+    [...lbl].forEach((ch, k) => { if (spot[0] + k < L.w) { map[spot[1]][spot[0] + k] = ch; used.add(spot[1] * L.w + spot[0] + k); } });
+  });
+  const out = [];
+  out.push(`# Granskning av husen i ${L.name}`, '');
+  out.push('Skriv **röd**, **gul** eller **sten** i kolumnen Material för de hus du vet något om. Låt resten stå tomma: de slumpas som förut. Läs sedan in listan:', '');
+  out.push('```', `node tools/osm-to-level.js --cache ${a.cache || 'CACHE'} --cell ${a.cell} --size ${a.w}x${a.h}${a.ms ? ' --ms' : ''}${a.minHouse ? ' --min-house ' + a.minHouse : ''} --seed ${res.seed} --materials ${/\s/.test(file) ? JSON.stringify(file) : file} --js`, '```', '');
+  out.push('Fyll i bara det du själv har sett eller vet. Inget från Google Street View: Googles villkor förbjuder att man tar fram data ur deras bilder. Mapillary-bilder går bra (CC BY-SA), men i Robertsholm finns de bara längs Bruksvägen.', '');
+  out.push('## Karta', '', 'Norr är uppåt. `▓ ▒ ░ █` är hus (hus vägg i vägg har olika tecken), `#` är kantmur, `·` är mark ute och blankt är rum inne. Siffran står inne i huset, uppe till vänster.', '', '```');
+  out.push('    ' + [...Array(L.w)].map((_, x) => x % 10 === 0 ? String(x / 10) : ' ').join(''));
+  map.forEach((r, y) => out.push(String(y).padStart(3) + ' ' + r.join('')));
+  out.push('```', '');
+  out.push('## Hus', '', '| Nr | Material | Nu | Storlek | Närmaste gata | Länkar | Id |', '| --- | --- | --- | --- | --- | --- | --- |');
+  list.forEach((h, n) => {
+    const ll = `${h.lat.toFixed(5)},${h.lon.toFixed(5)}`;
+    const links = `[karta](https://www.openstreetmap.org/?mlat=${h.lat.toFixed(6)}&mlon=${h.lon.toFixed(6)}#map=19/${ll.replace(',', '/')}) · [mapillary](https://www.mapillary.com/app/?lat=${h.lat.toFixed(6)}&lng=${h.lon.toFixed(6)}&z=19)`;
+    const now = WALL[h.wall] || 'sten';
+    out.push(`| ${n + 1} |  | ${now} | ${h.cells.length} rutor${h.type === 'shed' ? ', uthus' : h.type === 'barn' ? ', stort' : ''} | ${street(h)} | ${links} | \`${h.key}\` |`);
+  });
+  out.push('', 'Kartdata © OpenStreetMap-bidragsgivare (ODbL). Hus: Microsoft Global ML Building Footprints (ODbL).', '');
+  fs.writeFileSync(file, out.join('\n'));
+  process.stderr.write(`Skrev granskningslista med ${list.length} hus till ${file}\n`);
+}
+
 async function main() {
   const a = parseArgs(process.argv.slice(2));
   if (a.help || (!a.center && !a.bbox && !a.cache)) { console.log(fs.readFileSync(__filename, 'utf8').split('\n').slice(1).filter((l, i, arr) => arr.slice(0, i + 1).every(x => x.startsWith('//'))).join('\n').replace(/^\/\/ ?/gm, '')); return; }
@@ -780,6 +867,7 @@ async function main() {
     if (a.cache) { fs.writeFileSync(a.cache, JSON.stringify(raw)); process.stderr.write(`Sparade ${ms.length} hus från Microsoft i ${a.cache}\n`); }
   }
   if (!a.ms) raw = { ...raw, elements: raw.elements.filter(e => !(e.tags && e.tags.source === 'microsoft')) };
+  if (a.materials) { a.materialMap = readMaterials(a.materials); process.stderr.write(`Läser material för ${Object.keys(a.materialMap).length} hus från ${a.materials}\n`); }
   // prova frön tills banan klarar kontrollen
   let res = null, used = a.seed; const debug = {};
   for (let k = 0; k < 25 && !res; k++) {
@@ -787,7 +875,7 @@ async function main() {
     try {
       const r = generate(raw, { ...a, seed: used }, debug);
       const bad = checkLevel(r.L, () => {}, true);
-      if (!bad) res = r; else process.stderr.write(`  frö ${used}: ${bad} fel i kontrollen, provar nästa\n`);
+      if (!bad) { res = r; res.seed = used; } else process.stderr.write(`  frö ${used}: ${bad} fel i kontrollen, provar nästa\n`);
     } catch (e) { process.stderr.write(`  frö ${used}: ${e.message}\n`); }
   }
   if (!res) {
@@ -798,6 +886,7 @@ async function main() {
   const meta = `--center ${a.center.join(',')} --cell ${a.cell} --size ${a.w}x${a.h} --seed ${used}; OSM-data hämtad ${raw.meta.fetched.slice(0, 10)}`;
   process.stderr.write(`Bana ${L.w}x${L.h}, frö ${used}: ${stats.osmBuildings - stats.msBuildings} hus ur OSM, ${stats.msBuildings} från Microsoft, ${stats.synth} påhittade, ${stats.open} med interiör, ${stats.enemies} fiender${stats.secret ? ', ett lönnrum' : ''}\n`);
   if (a.preview) { process.stderr.write('\nRaster (= väg, H hus ur OSM, M hus från Microsoft, h påhittat hus, ~ vatten, t skog, _ annan mark):\n' + stats.raster + '\n'); checkLevel(L, s => process.stderr.write(s + '\n')); }
+  if (a.review) writeReview(a.review, raw, res, a);
   if (a.out) fs.writeFileSync(a.out, JSON.stringify({ ...L, osm: meta }, null, 0));
   if (a.js || !a.out) console.log(levelToJs(L, meta));
 }
