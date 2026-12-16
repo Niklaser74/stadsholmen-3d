@@ -62,6 +62,7 @@ const Snd = (() => {
       case 'edie': noise(t, 0.5, 'lowpass', 1000, 150, 1, 0.5 * v, pan); tone(t, 'sawtooth', 220, 60, 0.55, 0.1 * v, pan); break;
       case 'dogdie': tone(t, 'square', 600, 140, 0.35, 0.14 * v, pan); break;
       case 'zgroan': { const p = 0.8 + Math.random() * 0.4; tone(t, 'sawtooth', 105 * p, 78 * p, 1.0, 0.09 * v, pan, null, 0.18); tone(t, 'sine', 210 * p, 150 * p, 0.9, 0.05 * v, pan, null, 0.2); noise(t, 0.9, 'lowpass', 520, 180, 2, 0.12 * v, pan); break; }
+      case 'zdog': { const p = 0.85 + Math.random() * 0.3; tone(t, 'sawtooth', 150 * p, 95 * p, 0.35, 0.1 * v, pan, null, 0.04); noise(t, 0.4, 'bandpass', 700 * p, 300, 3, 0.25 * v, pan); tone(t + 0.3, 'square', 260 * p, 170 * p, 0.12, 0.08 * v, pan); break; }
       case 'zbite': noise(t, 0.16, 'bandpass', 900, 300, 1.5, 0.45 * v, pan); tone(t, 'square', 180, 90, 0.12, 0.1 * v, pan); break;
       case 'zdie': noise(t, 0.8, 'lowpass', 700, 90, 1, 0.5 * v, pan); tone(t, 'sawtooth', 120, 38, 0.9, 0.12 * v, pan, null, 0.05); break;
       case 'bossdie': noise(t, 1.5, 'lowpass', 800, 60, 1, 0.8 * v, pan); tone(t, 'sawtooth', 160, 30, 1.6, 0.18 * v, pan); break;

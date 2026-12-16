@@ -28,30 +28,43 @@ function shadeOverlay(g, light) {
 const Spr = (() => {
   const S = {};
 
+  // smittad hund: tovig gråbrun päls med kala fläckar, revben som syns, sargat öra, bleka ögon och blod kring nosen
   function dog(g, pose, f) {
     const bite = pose === 'bite';
     const ph = pose === 'walk' ? [0, 1, 0, -1][f] : 0;
     g.save();
     if (bite) g.translate(0, -8);
-    const fur = '#7a5a3a', dark = '#2a2018', tan = '#b08050';
-    ell(g, 64, 82, 24, 15, dark);           // kropp bakom
-    ell(g, 64, 76, 20, 8, '#3a2c20');
-    limb(g, 55, 86, 55, 118 - ph * 4, 8, fur); limb(g, 73, 86, 73, 118 + ph * 4, 8, fur);
+    const fur = '#5e5446', dark = '#221d18', pale = '#8a8070', skin = '#8e6e66';
+    ell(g, 64, 82, 24, 14, dark);           // kropp bakom
+    ell(g, 64, 76, 20, 7, '#3a332a');
+    limb(g, 55, 86, 55, 118 - ph * 4, 7, fur); limb(g, 73, 86, 73, 118 + ph * 4, 7, fur);
     ell(g, 55, 120 - ph * 4, 5, 3, dark); ell(g, 73, 120 + ph * 4, 5, 3, dark);
-    ell(g, 64, 84, 14, 14, tan);            // bröst
-    g.fillStyle = '#111'; g.fillRect(52, 70, 24, 4); // halsband
-    g.fillStyle = '#888'; for (let i = 0; i < 4; i++) g.fillRect(54 + i * 6, 71, 2, 2);
+    ell(g, 64, 85, 13, 13, pale);           // bröst
+    // kala fläckar och revben
+    ell(g, 59, 88, 5, 6, skin); ell(g, 70, 80, 3.5, 4, skin);
+    g.strokeStyle = 'rgba(40,20,20,0.55)'; g.lineWidth = 1.2;
+    for (let k = 0; k < 4; k++) { g.beginPath(); g.moveTo(55, 82 + k * 4); g.quadraticCurveTo(64, 79 + k * 4, 73, 82 + k * 4); g.stroke(); }
+    ell(g, 72, 92, 3, 4, 'rgba(90,10,10,0.85)');
+    // trasigt halsband
+    g.fillStyle = '#1a1210'; g.fillRect(52, 70, 15, 4); g.fillRect(70, 71, 6, 3);
+    // öron: det högra sargat
     g.fillStyle = fur; g.beginPath(); g.moveTo(50, 34); g.lineTo(57, 50); g.lineTo(46, 52); g.fill();
-    g.beginPath(); g.moveTo(78, 34); g.lineTo(71, 50); g.lineTo(82, 52); g.fill();
+    g.beginPath(); g.moveTo(76, 42); g.lineTo(80, 39); g.lineTo(73, 50); g.lineTo(82, 52); g.fill();
     ell(g, 64, 58, 13, 12, fur);
-    ell(g, 64, 53, 10, 6, dark);
-    ell(g, 64, 68, 7, 6.5, tan);
+    ell(g, 64, 53, 10, 5, dark);
+    ell(g, 70, 52, 3, 3, skin);
+    ell(g, 64, 68, 7, 6.5, pale);
     ell(g, 64, 64, 3.5, 2.5, '#0a0a0a');
-    ell(g, 58, 56, 2.4, 2.4, '#ffb030'); ell(g, 70, 56, 2.4, 2.4, '#ffb030');
+    // bleka, lysande ögon i mörka hålor
+    ell(g, 58, 56, 3.2, 3, '#120c0a'); ell(g, 70, 56, 3.2, 3, '#120c0a');
+    ell(g, 58, 56, 1.8, 1.8, '#e8f0c0'); ell(g, 70, 56, 1.8, 1.8, '#e8f0c0');
+    // blod kring nosen
+    ell(g, 61, 71, 4, 2.5, 'rgba(110,8,10,0.85)'); g.fillStyle = 'rgba(110,8,10,0.8)'; g.fillRect(66, 70, 2, 6);
     if (bite) {
-      ell(g, 64, 73, 7, 5, '#5a0a10');
-      g.fillStyle = '#f4f0e0';
-      for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(58.5 + i * 3.5, 69); g.lineTo(60 + i * 3.5, 72); g.lineTo(61.5 + i * 3.5, 69); g.fill(); }
+      ell(g, 64, 73, 7.5, 5.5, '#3a0608');
+      g.fillStyle = '#d8d0b0';
+      for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(58.5 + i * 3.5, 69); g.lineTo(60 + i * 3.5, 72.5); g.lineTo(61.5 + i * 3.5, 69); g.fill(); }
+      g.fillStyle = 'rgba(200,220,200,0.6)'; g.fillRect(60, 77, 1.5, 6); g.fillRect(67, 77, 1.5, 4); // dregel
     }
     shadeOverlay(g, 0.18);
     g.restore();

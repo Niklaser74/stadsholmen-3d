@@ -42,7 +42,7 @@ const EDEF = {
   g: { spr: 'g', hp: 45, speed: 0.8, score: 100, burst: 1, rate: 0.5, aim: 0.55, cool: 1.1, react: 0.9, drop: 0.25, melee: true, zombie: true, dmg: [8, 16], reach: 1.25, sound: 'zgroan', die: 'zdie', bite: 'zbite' },
   m: { spr: 'm', hp: 120, speed: 0.6, score: 250, burst: 1, rate: 0.6, aim: 0.75, cool: 1.4, react: 1.1, drop: 0.25, melee: true, zombie: true, dmg: [14, 26], reach: 1.35, wide: 0.28, sound: 'zgroan', die: 'zdie', bite: 'zbite' },
   o: { spr: 'o', hp: 30, speed: 2.3, score: 200, burst: 1, rate: 0.35, aim: 0.3, cool: 0.8, react: 0.4, drop: 0.25, melee: true, zombie: true, dmg: [5, 11], reach: 1.15, sound: 'zgroan', die: 'zdie', bite: 'zbite' },
-  d: { spr: 'd', hp: 10, speed: 3.3, score: 200, burst: 1, rate: 0.3, aim: 0.18, cool: 0.6, react: 0.25, drop: 0, melee: true, sound: 'dog' },
+  d: { spr: 'd', hp: 18, speed: 3.0, score: 200, burst: 1, rate: 0.3, aim: 0.18, cool: 0.6, react: 0.25, drop: 0, melee: true, zombie: true, sound: 'zdog', bite: 'zdog', die: 'dogdie' },
   Z: { spr: 'Z', hp: 900, speed: 0.75, score: 5000, burst: 1, rate: 0.7, aim: 0.6, cool: 1.0, react: 0.3, drop: 0, melee: true, zombie: true, boss: true, dmg: [20, 34], reach: 1.6, sound: 'zgroan', die: 'bossdie', bite: 'zbite' },
 };
 // ?bana=N i adressen startar på bana N
@@ -989,7 +989,7 @@ function updateEnemy(e, dt) {
   }
   // jakt
   e.cool -= dt;
-  if (D.zombie) { e.groan = (e.groan === undefined ? Math.random() * 4 : e.groan) - dt; if (e.groan <= 0) { e.groan = 3 + Math.random() * 5; Snd.play('zgroan', volTo(e.x, e.y) * 0.8, panTo(e.x, e.y)); } }
+  if (D.zombie) { e.groan = (e.groan === undefined ? Math.random() * 4 : e.groan) - dt; if (e.groan <= 0) { e.groan = 3 + Math.random() * 5; Snd.play(D.sound, volTo(e.x, e.y) * 0.8, panTo(e.x, e.y)); } }
   if (D.melee) {
     if (dist < 1.1 && e.cool <= 0) { e.state = 'attack'; e.phase = 'aim'; e.st = D.aim; e.shots = 1; return; }
   } else if (e.cool <= 0 && dist < 24) {
