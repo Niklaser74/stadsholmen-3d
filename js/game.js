@@ -6,7 +6,7 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d', { alpha: false });
 const QUALITY = [{ name: 'Låg', w: 512 }, { name: 'Medel', w: 768 }, { name: 'Hög', w: 1024 }];
 const FOVP = 0.66, TALL = 3, LMR = 4, TAU = Math.PI * 2;
-let W = 0, VH = 0, HUDH = 0, H = 0, HALF = 0, img = null, buf = null, zbuf = null, colSky = null, clipD = null, clipY = null, finS = null, finE = null, linS = null, linE = null;
+let W = 0, VH = 0, HUDH = 0, H = 0, HALF = 0, img = null, buf = null, zbuf = null, colSky = null, clipD = null, clipY = null, occD = null, finS = null, finE = null, linS = null, linE = null;
 let spanS = 0, spanE = 0;
 let qIdx = 1;
 // pekskärm: sätts av js/touch.js
@@ -19,7 +19,7 @@ function setQuality(i) {
   HUDH = Math.round(W * 80 / 640); H = VH + HUDH;
   canvas.width = W; canvas.height = H;
   img = ctx.createImageData(W, VH); buf = new Uint32Array(img.data.buffer);
-  zbuf = new Float32Array(W); colSky = new Int32Array(W); clipD = new Float32Array(W); clipY = new Float32Array(W);
+  zbuf = new Float32Array(W); colSky = new Int32Array(W); clipD = new Float32Array(W); clipY = new Float32Array(W); occD = new Float32Array(W);
   finS = new Int16Array(W); finE = new Int16Array(W); linS = new Int16Array(W); linE = new Int16Array(W);
   fitCanvas();
 }
@@ -204,7 +204,8 @@ function renderFloors(px, py, dx, dy, plx, ply) {
   const w = M.w, h = M.h, inn = M.inn, lmW = M.lmW, lmH = M.lmH, LR = M.lmR, LG = M.lmG, LB = M.lmB;
   const fl = (G.flash * 90) | 0;
   const rdx0 = dx - plx, rdy0 = dy - ply, rdx1 = dx + plx, rdy1 = dy + ply;
-  const half = HALF | 0;
+  const half = HALF | 0, IT = L.inTall;
+  if (IT) renderHighCeiling(px, py, rdx0, rdy0, rdx1, rdy1, IT);
   for (let y = half; y < VH; y++) {
     const rowDist = HALF / (y - HALF + 0.5);
     const ft = ((1 - Math.exp(-rowDist * L.fogD)) * 256) | 0;
@@ -215,7 +216,7 @@ function renderFloors(px, py, dx, dy, plx, ply) {
     for (let x = 0; x < W; x++, fx += sx, fy += sy, o++, oc++) {
       // hoppa över pixlar som väggar och överstycken redan har ritat
       const needF = !(y >= finS[x] && y < finE[x]);
-      const needC = !((cyRow >= finS[x] && cyRow < finE[x]) || (cyRow >= linS[x] && cyRow < linE[x]));
+      const needC = !IT && !((cyRow >= finS[x] && cyRow < finE[x]) || (cyRow >= linS[x] && cyRow < linE[x]));
       if (!needF && !needC) continue;
       if (fx < 0 || fy < 0 || fx >= w || fy >= h) { if (needF) buf[o] = 0xff000000 | (fb << 16) | (fg << 8) | fr; if (needC) buf[oc] = sky[skyRow + colSky[x]]; continue; }
       const cx = fx | 0, cy = fy | 0, idx = cy * w + cx;
@@ -255,10 +256,11 @@ function wallSpan(x, dist, z0, z1, clip, texMode, wt, cell, u, li, sideMul, indo
   const amb = indoorAmb ? L.ambIn : L.ambOut;
   const lr = M.lmR[li], lg = M.lmG[li], lb = M.lmB[li];
   const tu = Math.min(TEX - 1, (u * TEX) | 0);
-  const hw = Math.max(1, Math.ceil(z1 - 0.001));
+  const IT = indoorAmb && texMode !== 1 ? L.inTall : 0;
+  const hw = IT ? 1 : Math.max(1, Math.ceil(z1 - 0.001));
   let story = -1, tex = null, mr = 0, mg = 0, mb = 0;
   for (let y = ys; y < ye; y++) {
-    const z = (yb - y - 0.5) / lh;
+    const z = IT ? (yb - y - 0.5) / lh / IT : (yb - y - 0.5) / lh;
     let s = z | 0; if (s < 0) s = 0; if (s > hw - 1) s = hw - 1;
     if (s !== story) {
       story = s;
@@ -276,6 +278,14 @@ function wallSpan(x, dist, z0, z1, clip, texMode, wt, cell, u, li, sideMul, indo
   }
 }
 
+// överstycke ovanför en dörr på banor med högre tak (L.inTall): väggen mellan dörrens överkant och taket
+function lintel(x, t, clip, mx, my, vert, rdx, rdy, px, py) {
+  const w = M.w, idx = my * w + mx;
+  const wt = vert ? (M.wall[idx - w] || M.wall[idx + w]) : (M.wall[idx - 1] || M.wall[idx + 1]);
+  const hx = px + rdx * t, hy = py + rdy * t, u = vert ? hy - Math.floor(hy) : hx - Math.floor(hx);
+  wallSpan(x, t, 1, M.L.inTall, clip, 3, wt || 1, idx, u, lightAt(hx - rdx * 0.05, hy - rdy * 0.05), vert ? 1 : 0.8, 1);
+}
+
 function renderWalls(px, py, dx, dy, plx, ply) {
   const w = M.w, h = M.h;
   const startIdx = (py | 0) * w + (px | 0);
@@ -288,7 +298,7 @@ function renderWalls(px, py, dx, dy, plx, ply) {
     if (rdx < 0) { stepX = -1; sdx = (px - mapX) * ddx; } else { stepX = 1; sdx = (mapX + 1 - px) * ddx; }
     if (rdy < 0) { stepY = -1; sdy = (py - mapY) * ddy; } else { stepY = 1; sdy = (mapY + 1 - py) * ddy; }
     let indoor = M.inn[startIdx], clip = 0, dist = 0, side = 0, prevIdx = startIdx;
-    clipD[x] = 1e9; clipY[x] = 0; finS[x] = finE[x] = linS[x] = linE[x] = 0;
+    clipD[x] = 1e9; clipY[x] = 0; occD[x] = 1e9; finS[x] = finE[x] = linS[x] = linE[x] = 0;
     let hitT = 60, hitDone = false;
     for (let it = 0; it < 256; it++) {
       if (sdx < sdy) { dist = sdx; sdx += ddx; mapX += stepX; side = 0; } else { dist = sdy; sdy += ddy; mapY += stepY; side = 1; }
@@ -303,7 +313,7 @@ function renderWalls(px, py, dx, dy, plx, ply) {
         const li = side === 0 ? lightAt(hx - stepX * 0.1, hy) : lightAt(hx, hy - stepY * 0.1);
         const sideMul = side ? 0.8 : 1;
         const jamb = M.door[prevIdx] >= 0;
-        const hw = indoor ? 1 : (M.tall[idx] ? (M.L.tall || TALL) : 1);
+        const hw = indoor ? (M.L.inTall || 1) : (M.tall[idx] ? (M.L.tall || TALL) : 1);
         const mode = jamb ? 2 : (indoor ? 3 : 0);
         wallSpan(x, dist, 0, hw, clip, mode, wt, idx, u, li, sideMul, indoor); finS[x] = spanS; finE[x] = spanE;
         hitDone = true; break;
@@ -354,6 +364,8 @@ function renderWalls(px, py, dx, dy, plx, ply) {
         let t, hit;
         if (d.vert) { t = (mapX + 0.5 - px) / rdx; hit = py + t * rdy - mapY; }
         else { t = (mapY + 0.5 - py) / rdy; hit = px + t * rdx - mapX; }
+        if (M.L.inTall && t > 0) lintel(x, t, clip, mapX, mapY, d.vert, rdx, rdy, px, py);
+        if (M.L.inTall && t > 0 && occD[x] > 1e8) { occD[x] = t; clip = Math.max(clip, HALF - (VH / t) * 0.5); if (clipD[x] > 1e8) { clipD[x] = t; clipY[x] = clip; } }
         if (t > 0 && hit >= 0 && hit < 1 && hit >= d.open) {
           hitT = t;
           const hx = px + rdx * t, hy = py + rdy * t;
@@ -386,11 +398,11 @@ function renderSprites(px, py, dx, dy, plx, ply) {
   for (const t of things) {
     if (t.taken) continue;
     const ddx = t.x - px, ddy = t.y - py; const d2 = ddx * ddx + ddy * ddy; if (d2 > 1600) continue;
-    spriteList.push({ x: t.x, y: t.y, d2, tex: t.kind === 'static' ? Spr.statics[t.ch] : Spr.pickups[t.ch], scale: 1 });
+    spriteList.push({ x: t.x, y: t.y, d2, tex: t.kind === 'static' ? Spr.statics[t.ch] : Spr.pickups[t.ch], scale: 1, lift: t.ch === 'H' && M.L.inTall ? M.L.inTall - 1 : 0 });
   }
   for (const e of enemies) {
     const ddx = e.x - px, ddy = e.y - py; const d2 = ddx * ddx + ddy * ddy; if (d2 > 1600) continue;
-    spriteList.push({ x: e.x, y: e.y, d2, tex: enemyTex(e), scale: 1, e });
+    spriteList.push({ x: e.x, y: e.y, d2, tex: enemyTex(e), scale: 1, lift: 0, e });
   }
   spriteList.sort((a, b) => b.d2 - a.d2);
   const invDet = 1 / (plx * dy - dx * ply);
@@ -400,7 +412,7 @@ function renderSprites(px, py, dx, dy, plx, ply) {
     const tX = invDet * (dy * rx - dx * ry), tY = invDet * (-ply * rx + plx * ry);
     if (tY <= 0.15) continue;
     const scrX = (W / 2) * (1 + tX / tY), lh = VH / tY, size = lh * s.scale;
-    const yBot = HALF + lh * 0.5, yTop = yBot - size, x0 = scrX - size / 2;
+    const yBot = HALF + lh * (0.5 - s.lift), yTop = yBot - size, x0 = scrX - size / 2;
     let xs = Math.ceil(x0 - 0.5), xe = Math.ceil(x0 + size - 0.5);
     if (xs < 0) xs = 0; if (xe > W) xe = W; if (xs >= xe) continue;
     let ys = Math.ceil(yTop - 0.5), ye = Math.ceil(yBot - 0.5); if (ys < 0) ys = 0; if (ye > VH) ye = VH;
@@ -421,6 +433,29 @@ function renderSprites(px, py, dx, dy, plx, ply) {
         if ((c >>> 24) < 128) continue;
         buf[y * W + x] = shade(c, mr, mg, mb, ft, fr, fg, fb);
       }
+    }
+  }
+}
+
+// tak på höjden IT (ögat sitter på 0,5): raden r ligger på avståndet (IT - 0,5) * VH / (HALF - r)
+function renderHighCeiling(px, py, rdx0, rdy0, rdx1, rdy1, IT) {
+  const L = M.L, cT = Tex.floors[L.inCeil], sky = Tex.sky, fr = L.fog[0], fg = L.fog[1], fb = L.fog[2];
+  const w = M.w, h = M.h, inn = M.inn, lmW = M.lmW, lmH = M.lmH, LR = M.lmR, LG = M.lmG, LB = M.lmB, fl = (G.flash * 90) | 0;
+  for (let r = 0; r < (HALF | 0); r++) {
+    const rowDist = (IT - 0.5) * VH / (HALF - r - 0.5);
+    const ft = ((1 - Math.exp(-rowDist * L.fogD)) * 256) | 0;
+    const sx = rowDist * (rdx1 - rdx0) / W, sy = rowDist * (rdy1 - rdy0) / W;
+    let fx = px + rowDist * rdx0, fy = py + rowDist * rdy0, o = r * W;
+    const skyRow = ((r * SKYH / HALF) | 0) * SKYW;
+    for (let x = 0; x < W; x++, fx += sx, fy += sy, o++) {
+      if ((r >= finS[x] && r < finE[x]) || rowDist >= occD[x]) continue;
+      if (fx < 0 || fy < 0 || fx >= w || fy >= h) { buf[o] = sky[skyRow + colSky[x]]; continue; }
+      const cx = fx | 0, cy = fy | 0, idx = cy * w + cx;
+      if (!inn[idx]) { buf[o] = sky[skyRow + colSky[x]]; continue; }
+      const ti = ((((fy - cy) * TEX) | 0) << 7) + (((fx - cx) * TEX) | 0);
+      let lx = (fx * LMR) | 0, ly = (fy * LMR) | 0; if (lx >= lmW) lx = lmW - 1; if (ly >= lmH) ly = lmH - 1;
+      const li = ly * lmW + lx;
+      buf[o] = shade(cT[ti], ((LR[li] + fl) * 3) >> 2, ((LG[li] + fl) * 3) >> 2, ((LB[li] + fl) * 3) >> 2, ft, fr, fg, fb);
     }
   }
 }

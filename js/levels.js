@@ -106,6 +106,7 @@ const LEVELS = [
     // Prototyp: regionaltåg i fem vagnar. Handbyggd. Vagnarna är 13 × 4 rutor invändigt.
     // Gavlar (M) mellan vagnarna, sidoväggar med fönster (N). Säten är bänkar (I) längs fönstren.
     name: 'Regionaltåget', title: 'Uppdrag 4', w: 71, h: 5, fill: 'N',
+    inTall: 1.4, // högre tak i vagnarna, så att de inte ser bredare ut än höga
     brief: 'Du hann med Nordstjärnans sista nattåg norrut, men smittan följde med ombord. Föraren svarar inte. Ta dig framåt genom vagnarna; röda kortet finns i bistron, det blå i resgodsvagnen. Dra i nödbromsen i förarhytten innan tåget rusar förbi Hofors.',
     outFloor: 'cobble', inFloor: 'trainFloor', inCeil: 'trainCeil', snow: false, par: 120,
     fog: [10, 12, 18], fogD: 0.05, ambOut: [80, 80, 80], ambIn: [92, 90, 84],
