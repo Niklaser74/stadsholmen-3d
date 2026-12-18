@@ -241,13 +241,13 @@ const Tex = (() => {
     const c = mkCanvas(TEX, TEX), g = c.getContext('2d'), r = makeRng(seed);
     g.fillStyle = '#d9dcdc'; g.fillRect(0, 0, TEX, TEX);
     grain(c, seed, 5, 10, false);
-    g.fillStyle = '#8c949a'; g.fillRect(0, 96, TEX, 32);                 // nedre panel
-    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 96, TEX, 2);
+    g.fillStyle = '#8c949a'; g.fillRect(0, 100, TEX, 28);                // nedre panel
+    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, 100, TEX, 2);
     g.fillStyle = '#5a6268'; g.fillRect(0, 122, TEX, 6);                 // golvlist
     g.fillStyle = '#b8bec2'; g.fillRect(0, 8, TEX, 3);                   // bagagehylla
     g.fillStyle = 'rgba(0,0,0,0.3)'; g.fillRect(0, 11, TEX, 3);
     if (win) {
-      const wx = 10, wy = 22, ww = 108, wh = 62;
+      const wx = 10, wy = 28, ww = 108, wh = 66;
       g.fillStyle = '#3c4348'; g.beginPath(); g.roundRect(wx - 4, wy - 4, ww + 8, wh + 8, 10); g.fill();
       g.save(); g.beginPath(); g.roundRect(wx, wy, ww, wh, 8); g.clip();
       const sk = g.createLinearGradient(0, wy, 0, wy + wh); sk.addColorStop(0, '#0b1224'); sk.addColorStop(1, '#25324c');
@@ -261,10 +261,35 @@ const Tex = (() => {
       if (seed % 3 === 0) { g.fillStyle = '#ffd890'; g.fillRect(wx + 20 + r() * 60, wy + wh - 22, 3, 3); } // ett ensamt ljus
       g.fillStyle = 'rgba(200,220,255,0.10)'; g.beginPath(); g.moveTo(wx + 14, wy + wh); g.lineTo(wx + 44, wy); g.lineTo(wx + 58, wy); g.lineTo(wx + 28, wy + wh); g.fill();
       g.restore();
-    } else {
-      g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(62, 18, 4, 78);       // panelskarv
+      const u = toU32(c); keyGlass(u, wx, wy, wx + ww, wy + wh, 8); return u;
     }
+    g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(62, 18, 4, 78);         // panelskarv
     return toU32(c);
+  }
+  // Glaspixlar får alfa 253: när tåget rullar (L.ride) ritar motorn landskapet där i stället.
+  function keyGlass(u, x0, y0, x1, y1, rad) {
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const cx = x < x0 + rad ? x0 + rad : x >= x1 - rad ? x1 - rad - 1 : x, cy = y < y0 + rad ? y0 + rad : y >= y1 - rad ? y1 - rad - 1 : y;
+      if ((x - cx) * (x - cx) + (y - cy) * (y - cy) > rad * rad) continue;
+      u[(y << 7) + x] = ((u[(y << 7) + x] & 0xffffff) | 0xfd000000) >>> 0;
+    }
+  }
+  // Ytterdörr i tågets sida. Stängd: dörrblad med fönster. Öppen: hela öppningen visar perrongen.
+  function trainDoorTex(seed, open) {
+    const c = mkCanvas(TEX, TEX), g = c.getContext('2d');
+    g.fillStyle = '#d9dcdc'; g.fillRect(0, 0, TEX, TEX);
+    grain(c, seed, 5, 10, false);
+    g.fillStyle = '#5a6268'; g.fillRect(0, 122, TEX, 6);
+    g.fillStyle = '#3c4348'; g.fillRect(20, 4, 88, 120);                // karm
+    if (!open) {
+      g.fillStyle = '#9aa2a8'; g.fillRect(24, 8, 39, 114); g.fillRect(65, 8, 39, 114);
+      g.fillStyle = '#2a3036'; g.fillRect(63, 8, 2, 114);               // skarven mellan bladen
+      g.fillStyle = '#c8a020'; g.fillRect(50, 70, 10, 4); g.fillRect(68, 70, 10, 4); // handtag
+      g.fillStyle = '#0b1224'; g.fillRect(32, 20, 24, 40); g.fillRect(72, 20, 24, 40);
+      const u = toU32(c); keyGlass(u, 32, 20, 56, 60, 3); keyGlass(u, 72, 20, 96, 60, 3); return u;
+    }
+    g.fillStyle = '#0b1224'; g.fillRect(24, 8, 80, 114);
+    const u = toU32(c); keyGlass(u, 24, 8, 104, 122, 0); return u;
   }
   // Gavel mellan vagnar: mörkare panel med en skylt.
   function trainEndTex(seed) {
@@ -639,6 +664,7 @@ const Tex = (() => {
     // 11 'N' tågets sidovägg (fönster och panel växlar), 12 'M' gavel mellan vagnar
     const tw = [trainWallTex(111, true), trainWallTex(112, false)], te = [trainEndTex(121), trainEndTex(122)];
     T.interior[11] = tw; T.interior[12] = te;
+    T.trainDoor = [trainDoorTex(113, false), trainDoorTex(114, true)];
     T.facade[11] = { ground: tw, mid: tw, top: tw }; T.facade[12] = { ground: te, mid: te, top: te };
     // 13 'S' berg i Falu gruva (vanlig vägg och timrad stötta växlar)
     const rock = [rockTex(131, false), rockTex(132, true)];

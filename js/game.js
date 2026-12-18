@@ -162,6 +162,7 @@ function loadLevel(i) {
     e.dx = dirs[best][0]; e.dy = dirs[best][1]; e.facing = Math.atan2(e.dy, e.dx);
   }
   buildLight();
+  setupRide(L);
   P.x = start[0] + 0.5; P.y = start[1] + 0.5; P.a = start[2]; M.startA = start[2];
   P.keys = { '3': false, '4': false };
   G.flash = 0; flowT = 0;
@@ -202,6 +203,233 @@ function lightAt(x, y) {
   let lx = (x * LMR) | 0, ly = (y * LMR) | 0;
   if (lx < 0) lx = 0; if (ly < 0) ly = 0; if (lx >= M.lmW) lx = M.lmW - 1; if (ly >= M.lmH) ly = M.lmH - 1;
   return ly * M.lmW + lx;
+}
+
+// ---------- Tågresan (L.ride) ----------
+// Vagnarna står still i kartan; i stället rullar landskapet förbi i fönstren. R.S är hur långt tåget har
+// rullat. När spelaren passerar C.trigger bromsar tåget in vid C.station, dörrarna öppnas och de som
+// väntar på perrongen kliver på. Landskapet är lager på olika avstånd bakom glaset, så det får parallax.
+let R = null, spanHX = NaN, spanHY = 0;
+function hash1(n) { n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d); n = Math.imul(n ^ (n >>> 12), 0x297a2d39); n ^= n >>> 15; return (n >>> 0) / 4294967296; }
+function vnoise(x, seed) {
+  const i = Math.floor(x), f = x - i, a = hash1(i * 7919 + seed), b = hash1((i + 1) * 7919 + seed);
+  return a + (b - a) * f * f * (3 - 2 * f);
+}
+function rgb(r, g, b) {
+  r = r < 0 ? 0 : r > 255 ? 255 : r | 0; g = g < 0 ? 0 : g > 255 ? 255 : g | 0; b = b < 0 ? 0 : b > 255 ? 255 : b | 0;
+  return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
+}
+function makeSign(name) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 48; const g = c.getContext('2d');
+  g.fillStyle = '#1d3a6a'; g.fillRect(0, 0, 256, 48);
+  g.fillStyle = '#e8eef8'; g.fillRect(4, 4, 248, 2); g.fillRect(4, 42, 248, 2);
+  g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name.toUpperCase(), 128, 25);
+  return new Uint32Array(g.getImageData(0, 0, 256, 48).data.buffer);
+}
+function setupRide(L) {
+  Snd.hum(0);
+  const C = L.ride; if (!C) { R = null; return; }
+  R = { C, S: 0, v: C.speed, phase: 'run', t: 0, joint: 0, jolt: 0, open: 0, stS: -1e9, a: 0, squeal: false, spawned: false, done: false, humT: 0, sign: makeSign(C.station) };
+  M.rdoor = new Uint8Array(M.w * M.h);
+  // varje dörr: [x, y, vem, raden innanför dörren, vilken sida av tåget den sitter på (0 = norr)]
+  R.doors = C.doors.map(([x, y, ch]) => {
+    const sy = y > 0 && !M.wall[(y - 1) * M.w + x] ? y - 1 : y + 1;
+    M.rdoor[y * M.w + x] = 1;
+    return [x, y, ch, sy, sy > y ? 0 : 1];
+  });
+}
+// tunnlar återkommer med jämna mellanrum, men aldrig vid stationen
+function inTunnel(s) {
+  const T = R.C.tunnel; if (!T || Math.abs(s - R.stS) < 320) return false;
+  const k = s - T[0]; return k > 0 && (k % T[1]) < T[2];
+}
+function updateRide(dt) {
+  if (!R) return;
+  const C = R.C;
+  if (R.phase === 'run' || R.phase === 'go') {
+    R.v = Math.min(C.speed, R.v + dt * (R.phase === 'go' ? 1.8 : 6));
+    if (R.phase === 'run' && !R.done && P.x >= C.trigger) {
+      const dist = R.v * R.v / (2 * 1.7);
+      R.a = R.v * R.v / (2 * dist); R.stS = R.S + dist + C.center; R.phase = 'brake';
+      Snd.play('chime'); message(C.brakeMsg || 'Tåget bromsar in mot ' + C.station + '.'); G.msgT = 4;
+    }
+    R.S += R.v * dt;
+  } else if (R.phase === 'brake') {
+    const rest = R.stS - C.center - R.S;
+    R.v = Math.max(0.35, Math.sqrt(Math.max(0, 2 * R.a * rest)));
+    if (!R.squeal && R.v < 7) { R.squeal = true; Snd.play('brake', 0.9); }
+    R.S = Math.min(R.stS - C.center, R.S + R.v * dt);
+    if (rest <= 0.01) { R.S = R.stS - C.center; R.v = 0; R.phase = 'stop'; R.t = 0; }
+  } else if (R.phase === 'stop') {
+    R.t += dt;
+    if (R.t > 1.2 && !R.open && !R.spawned) { R.open = 1; Snd.play('tdoor'); message('Dörrarna öppnas.'); }
+    if (R.t > 2.8 && !R.spawned) {
+      R.spawned = true;
+      for (const [x, y, ch, sy] of R.doors) {
+        const idx = sy * M.w + x;
+        if (sy < 0 || sy >= M.h || M.wall[idx] || M.block[idx] || M.door[idx] >= 0) continue;
+        const t = ENEMY_CHARS[ch][0], D = EDEF[t];
+        enemies.push({ t, x: x + 0.5, y: sy + 0.5, hp: Math.round(D.hp * DIFFS[G.diff].hp), state: 'chase', st: 0, anim: Math.random(), facing: sy > y ? Math.PI / 2 : -Math.PI / 2,
+          dx: 0, dy: sy > y ? 1 : -1, tx: -1, ty: -1, look: Math.random() * 0.2, cool: 1, phase: 'aim', shots: 0, moving: false, seen: true });
+        stats.killsT++;
+      }
+      Snd.play('zgroan', 0.8);
+    }
+    if (R.t > 14 && R.open) { R.open = 0; Snd.play('tdoor'); }
+    if (R.t > 16) { R.phase = 'go'; R.done = true; Snd.play('chime'); message(C.goMsg || 'Tåget rullar vidare.'); }
+  }
+  // skarvarna mellan rälerna: två boggier, och golvet rycker till
+  R.joint += R.v * dt;
+  if (R.joint >= 24) { R.joint -= 24; if (R.v > 2) { Snd.play('rail', Math.min(1, R.v / C.speed) * 0.7); R.jolt = 1; } }
+  R.jolt = Math.max(0, R.jolt - dt * 5);
+  R.humT -= dt;
+  if (R.humT <= 0) { R.humT = 0.12; Snd.hum(R.v / C.speed, inTunnel(P.x + R.S)); }
+}
+function rideSway() {
+  if (!R || G.mode !== 'play') return 0;
+  const k = R.v / R.C.speed;
+  return VH * (0.0028 * Math.sin(G.t * 1.9) * k + 0.0045 * R.jolt * R.jolt * k);
+}
+// Allt som bara beror på var strålen träffar glaset räknas en gång per kolumn (RC); per pixel jämförs
+// bara höjder. Lager närmast först: väntande på perrongen, ledningsstolpar, skylt och lyktor,
+// stationshus, granar, skogsbryn och åsar, sist himlen.
+const RC = { hx: NaN, hy: NaN, side: 0, d: 1, kx: 0, s0: 0, blur: 0, station: false, tunnel: false, tS: 0, fig: NaN, pole: false, bldK: 0, starX: 0,
+  signU: -1, signFrame: false, signPost: false, lamp: 0, bld: 0, bldWin: false, tN: 0, tTh: [0, 0, 0], tCx: [0, 0, 0], tC: [0, 0, 0], tS2: 0,
+  forest: 0, cabin: false, hill: 0 };
+function rideColumn(hx, hy) {
+  const c = RC; c.hx = hx; c.hy = hy;
+  const side = c.side = hy < P.y ? 0 : 1, seed = side * 5003;
+  let d = Math.abs(hy - P.y); if (d < 0.05) d = 0.05; c.d = d;
+  const kx = c.kx = (hx - P.x) / d, s0 = c.s0 = P.x + R.S, st = R.stS;
+  c.blur = Math.min(1, R.v / 9);
+  c.tS = s0 + kx * (d + 0.7); c.tunnel = inTunnel(c.tS);
+  if (c.tunnel) return;
+  c.station = Math.abs(s0 + kx * (d + 3) - st) < 80;
+  c.fig = NaN;
+  if (c.station && (R.phase === 'brake' || (R.phase === 'stop' && !R.spawned))) {
+    const s = s0 + kx * (d + 0.6);
+    for (const [x, , , , sd] of R.doors) {
+      if (sd !== side) continue;
+      const dx = s - (st - R.C.center + x + 0.72 + Math.sin(G.t * 1.3 + x) * 0.05);
+      if (Math.abs(dx) < 0.21) { c.fig = dx; break; }
+    }
+  }
+  { const s = s0 + kx * (d + 1.3); c.pole = ((s + seed) % 34 + 34) % 34 < 0.1 + R.v * 0.012; }
+  c.signU = -1; c.signFrame = c.signPost = false; c.lamp = 0; c.bld = 0;
+  if (c.station) {
+    const ds = s0 + kx * (d + 2.6) - st;
+    if (Math.abs(ds) < 3) c.signU = Math.min(255, ((ds + 3) / 6 * 256) | 0);
+    c.signFrame = Math.abs(ds) < 3.1; c.signPost = Math.abs(Math.abs(ds) - 2.6) < 0.05;
+    if (Math.abs(ds) < 44) { const lp = ((ds % 11) + 11) % 11; c.lamp = lp < 0.08 ? 2 : lp < 0.35 ? 1 : 0; }
+    const d2 = s0 + kx * (d + 14) - st;
+    if (Math.abs(d2) < 18) {
+      const wx = ((d2 + 18) % 2.4 + 2.4) % 2.4; c.bld = 1; c.bldWin = wx > 0.7 && wx < 1.7;
+      c.bldK = Math.floor((d2 + 18) / 2.4) * 3 + seed;
+    }
+  }
+  // granar: upp till tre kandidater runt strålens punkt
+  {
+    const s = c.tS2 = s0 + kx * (d + 9) + seed;
+    const dens = c.station ? 0.1 : vnoise(s / 140, 21) < 0.32 ? 0.04 : 0.55, c0 = Math.floor(s / 1.7);
+    c.tN = 0;
+    for (let k = c0 - 1; k <= c0 + 1; k++) {
+      if (hash1(k * 31 + 1) > dens) continue;
+      c.tTh[c.tN] = 3 + hash1(k * 31 + 2) * 4; c.tCx[c.tN] = k * 1.7 + 0.85 + (hash1(k * 31 + 3) - 0.5) * 0.8; c.tC[c.tN] = k; c.tN++;
+    }
+  }
+  {
+    const s = s0 + kx * (d + 30) + seed;
+    c.forest = 1.2 + vnoise(s / 7, 31) * 2.2 + vnoise(s * 1.9, 32) * 0.9 - (c.station ? 0 : vnoise(s / 140 - 0.3, 21) < 0.3 ? 0.6 : 0);
+    c.cabin = hash1(Math.floor(s / 1.6) * 17 + 5) > 0.985;
+  }
+  { const s = s0 + kx * (d + 220) + seed; c.hill = 8 + vnoise(s / 90, 41) * 28 + vnoise(s / 23, 42) * 7; }
+  c.starX = Math.floor(kx * 90 + (side ? 7000 : 0));
+}
+// Färgen i ett fönster: (hx, hy) är där strålen träffar glaset, zw höjden där (golvet 0, ögat 0,5).
+function rideScene(hx, hy, zw) {
+  const c = RC;
+  if (hx !== c.hx || hy !== c.hy) rideColumn(hx, hy);
+  const d = c.d, kz = (zw - 0.5) / d, s0 = c.s0, kx = c.kx, blur = c.blur, st = R.stS;
+  if (c.tunnel) {
+    const z = 0.5 + kz * (d + 0.7), s = c.tS;
+    const n = (1 - blur) * (vnoise(s * 3, 5) * 14 + vnoise(s * 11, 6) * 6) + blur * 10 + vnoise(z * 5, 7) * 8;
+    const lp = ((s % 18) + 18) % 18;
+    if (z > 0.95 && z < 1.12 && lp < 0.4 + R.v * 0.04) return rgb(255, 214, 150);
+    return rgb(18 + n, 17 + n, 16 + n);
+  }
+  // perrongen (i golvhöjd) eller banvallen och snön (lite lägre)
+  let gL = 1e9, gc = 0;
+  if (kz < 0) {
+    const pL = 0.5 / -kz, sp = s0 + kx * pL;
+    if (c.station && pL > d && pL < d + 3.4 && Math.abs(sp - st) < 46) {
+      gL = pL;
+      const e = pL - d;
+      if (e < 0.18) gc = rgb(70, 68, 66);
+      else if (e > 0.45 && e < 0.62) gc = rgb(196, 168, 52);
+      else { const n = hash1(Math.floor(sp * 3) * 7 + Math.floor(e * 5)) * 14; gc = rgb(108 + n, 110 + n, 116 + n); }
+    } else {
+      gL = 0.95 / -kz;
+      const sg = s0 + kx * gL, e = gL - d;
+      if (e < 2.2) { const n = (1 - blur) * hash1(Math.floor(sg * 4) * 13 + Math.floor(e * 6)) * 30 + blur * 12 + (e * 7 % 1) * 10; gc = rgb(52 + n, 50 + n, 50 + n); }
+      else {
+        const f = Math.exp(-gL * 0.018), n = (1 - blur) * hash1(Math.floor(sg * 1.3) * 29 + Math.floor(gL * 0.7)) * 14;
+        gc = rgb(48 + 100 * f + n, 56 + 104 * f + n, 84 + 106 * f + n);
+      }
+    }
+  }
+  let L = d + 0.6;
+  if (gL < L) return gc;
+  if (c.fig === c.fig) {
+    const z = 0.5 + kz * L, dz = z - 0.97;
+    if (z > 0 && z < 0.86) return rgb(34, 30, 28);
+    if (c.fig * c.fig + dz * dz < 0.013) return rgb(52, 44, 40);
+  }
+  L = d + 1.3; if (gL < L) return gc;
+  if (c.pole && 0.5 + kz * L < 4.2) return rgb(38, 40, 44);
+  if (c.station) {
+    L = d + 2.6; if (gL < L) return gc;
+    const z = 0.5 + kz * L;
+    if (c.signU >= 0 && z > 1.35 && z < 1.9) return R.sign[Math.min(47, ((1.9 - z) / 0.55 * 48) | 0) * 256 + c.signU];
+    if (c.signFrame && z > 1.28 && z < 1.97) return rgb(30, 32, 36);
+    if (c.signPost && z < 1.35) return rgb(36, 38, 42);
+    if (c.lamp === 2 && z < 2.6) return rgb(36, 38, 42);
+    if (c.lamp && z >= 2.6 && z < 2.72) return rgb(255, 236, 190);
+    L = d + 14; if (gL < L) return gc;
+    if (c.bld) {
+      const z2 = 0.5 + kz * L;
+      if (z2 < 4.4) {
+        if (z2 > 3.6) return rgb(40, 30, 30);
+        if (c.bldWin && ((z2 > 0.9 && z2 < 1.8) || (z2 > 2.5 && z2 < 3.3)) && hash1(c.bldK + (z2 > 2.2 ? 1 : 0)) > 0.35) return rgb(236, 196, 120);
+        return rgb(120, 46, 36);
+      }
+    }
+  }
+  L = d + 9; if (gL < L) return gc;
+  if (c.tN) {
+    const z = 0.5 + kz * L, s = c.tS2;
+    for (let i = 0; i < c.tN; i++) {
+      const th = c.tTh[i]; if (z >= th || z < -0.4) continue;
+      const half = (1 - z / th) * 0.75 + 0.03, dx = s - c.tCx[i];
+      if (Math.abs(dx) >= half) continue;
+      // grenvåningar: kanten är tandad, snö ligger på grenarnas ovansida
+      const tier = (z * 2.2 + c.tC[i]) % 1;
+      if (Math.abs(dx) > half * (0.55 + 0.45 * tier)) continue;
+      const sn = tier > 0.8 && hash1(Math.floor(dx * 7) * 131 + Math.floor(z * 2.2) * 17 + c.tC[i]) > 0.45 ? 70 : 0;
+      return rgb(14 + sn, 24 + sn, 22 + sn * 1.2);
+    }
+  }
+  L = d + 30; if (gL < L) return gc;
+  {
+    const z = 0.5 + kz * L;
+    if (z < c.forest) return c.cabin && z > 0.3 && z < 0.75 ? rgb(250, 200, 120) : rgb(12, 18, 22);
+  }
+  L = d + 220; if (gL < L) return gc;
+  if (0.5 + kz * L < c.hill) return rgb(22, 28, 44);
+  if (gL < 1e9) return gc;
+  // natthimmel med stjärnor (de ligger oändligt långt bort och rör sig inte)
+  if (hash1(c.starX * 4481 + Math.floor(kz * 90) * 977 + 3) > 0.994) return rgb(220, 226, 240);
+  const t = Math.min(1, kz * 1.2);
+  return rgb(26 - 16 * t, 34 - 20 * t, 58 - 30 * t);
 }
 
 // ---------- Rendering ----------
@@ -266,7 +494,7 @@ function wallSpan(x, dist, z0, z1, clip, texMode, wt, cell, u, li, sideMul, indo
   const L = M.L, lh = VH / dist, yb = HALF + lh * 0.5;
   let ys = Math.ceil(yb - lh * z1 - 0.5), ye = Math.ceil(yb - lh * z0 - 0.5);
   const cs = Math.ceil(clip - 0.5); if (ys < cs) ys = cs; if (ys < 0) ys = 0; if (ye > VH) ye = VH;
-  if (ys >= ye) { spanS = spanE = 0; return; }
+  if (ys >= ye) { spanS = spanE = 0; spanHX = NaN; return; }
   spanS = ys; spanE = ye;
   const ft = ((1 - Math.exp(-dist * L.fogD)) * 256) | 0;
   const fr = L.fog[0], fg = L.fog[1], fb = L.fog[2];
@@ -276,6 +504,7 @@ function wallSpan(x, dist, z0, z1, clip, texMode, wt, cell, u, li, sideMul, indo
   const tu = Math.min(TEX - 1, (u * TEX) | 0);
   const IT = indoorAmb && texMode !== 1 ? L.inTall : 0;
   const hw = IT ? 1 : Math.max(1, Math.ceil(z1 - 0.001));
+  const ride = R && texMode === 3 && spanHX === spanHX;
   let story = -1, tex = null, mr = 0, mg = 0, mb = 0;
   for (let y = ys; y < ye; y++) {
     const z = IT ? (yb - y - 0.5) / lh / IT : (yb - y - 0.5) / lh;
@@ -284,7 +513,7 @@ function wallSpan(x, dist, z0, z1, clip, texMode, wt, cell, u, li, sideMul, indo
       story = s;
       if (texMode === 1) tex = Tex.door[wt];
       else if (texMode === 2) tex = Tex.jamb;
-      else if (texMode === 3) tex = Tex.interior[wt][cell % 2];
+      else if (texMode === 3) tex = R && M.rdoor[cell] ? Tex.trainDoor[R.open] : Tex.interior[wt][cell % 2];
       else tex = facadeTexFor(wt, s, hw, cell);
       const fall = s === 0 ? 1 : (s === 1 ? 0.5 : 0.28);
       mr = ((amb[0] + (lr - amb[0]) * fall) * sideMul + fl) | 0;
@@ -292,8 +521,10 @@ function wallSpan(x, dist, z0, z1, clip, texMode, wt, cell, u, li, sideMul, indo
       mb = ((amb[2] + (lb - amb[2]) * fall) * sideMul + fl) | 0;
     }
     let v = ((1 - (z - s)) * TEX) | 0; if (v > TEX - 1) v = TEX - 1; if (v < 0) v = 0;
-    buf[y * W + x] = shade(tex[(v << 7) + tu], mr, mg, mb, ft, fr, fg, fb);
+    const c = tex[(v << 7) + tu];
+    buf[y * W + x] = ride && (c >>> 24) === 253 ? rideScene(spanHX, spanHY, (yb - y - 0.5) / lh) : shade(c, mr, mg, mb, ft, fr, fg, fb);
   }
+  spanHX = NaN;
 }
 
 // överstycke ovanför en dörr på banor med högre tak (L.inTall): väggen mellan dörrens överkant och taket
@@ -333,6 +564,7 @@ function renderWalls(px, py, dx, dy, plx, ply) {
         const jamb = M.door[prevIdx] >= 0;
         const hw = indoor ? (M.L.inTall || 1) : (M.tall[idx] ? (M.L.tall || TALL) : 1);
         const mode = jamb ? 2 : (indoor ? 3 : 0);
+        if (side === 1 && R) { spanHX = hx; spanHY = hy; }
         wallSpan(x, dist, 0, hw, clip, mode, wt, idx, u, li, sideMul, indoor); finS[x] = spanS; finE[x] = spanE;
         hitDone = true; break;
       }
@@ -480,6 +712,8 @@ function renderHighCeiling(px, py, rdx0, rdy0, rdx1, rdy1, IT) {
 }
 
 function renderWorld() {
+  HALF = VH / 2 + rideSway();
+  RC.hx = NaN; // landskapet har flyttat sig sedan förra bilden
   const dx = Math.cos(P.a), dy = Math.sin(P.a), plx = -dy * FOVP, ply = dx * FOVP;
   for (let x = 0; x < W; x++) {
     const camX = 2 * (x + 0.5) / W - 1;
@@ -1148,13 +1382,13 @@ function frame(ts) {
       updateDoors(dt); updatePushwalls(dt);
       flowT -= dt; if (flowT <= 0) { updateFlow(); flowT = 0.2; }
       for (const e of enemies) updateEnemy(e, dt);
-      updateSpits(dt);
+      updateSpits(dt); updateRide(dt);
       renderWorld(); drawSnow(dt); drawWeapon(); drawOverlays();
       if (G.showMap) drawAutomap();
       drawHUD();
       break;
     case 'dying': {
-      G.deathT += dt;
+      G.deathT += dt; if (R) Snd.hum(0);
       if (G.killer && G.deathT < 0.8) {
         let da = Math.atan2(G.killer.y - P.y, G.killer.x - P.x) - P.a; while (da > Math.PI) da -= TAU; while (da < -Math.PI) da += TAU;
         P.a += da * Math.min(1, dt * 5);
@@ -1167,10 +1401,12 @@ function frame(ts) {
       break;
     }
     case 'paused':
+      if (R) Snd.hum(0);
       renderWorld(); drawHUD(); drawMenu();
       break;
     default:
       // menyer över en långsamt roterande bakgrund
+      if (R) Snd.hum(0);
       if (M) {
         if (G.mode !== 'briefing' && G.mode !== 'tally') P.a += dt * 0.08;
         updateDoors(dt);

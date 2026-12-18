@@ -110,6 +110,11 @@ const LEVELS = [
     brief: 'Du hann med Nordstjärnans sista nattåg norrut, men smittan följde med ombord. Föraren svarar inte. Ta dig framåt genom vagnarna; röda kortet finns i bistron, det blå i resgodsvagnen. Dra i nödbromsen i förarhytten innan tåget rusar förbi Hofors.',
     outFloor: 'cobble', inFloor: 'trainFloor', inCeil: 'trainCeil', snow: false, par: 120,
     fog: [10, 12, 18], fogD: 0.05, ambOut: [80, 80, 80], ambIn: [92, 90, 84],
+    // tåget rullar: landskap i fönstren, tunnlar [första, var, längd], och ett stopp när spelaren når x = trigger.
+    // doors = ytterdörrar [x, y, vem som kliver på]; center = var mitt i tåget stationen hamnar.
+    ride: { speed: 22, station: 'Storvik', trigger: 20, center: 35, tunnel: [420, 1500, 170],
+      doors: [[13, 0, 'g'], [27, 4, 'o'], [30, 0, 'h'], [41, 4, 'g']],
+      brakeMsg: 'Tåget bromsar in av sig självt mot Storvik. Det står folk på perrongen.', goMsg: 'Signalen slår om. Tåget rullar vidare norrut.' },
     ops: [
       ['r', 1, 1, 69, 3, ','],
       // vagnarna är tre rutor breda: säten längs väggarna (rad 1 och 3), mittgång i rad 2
@@ -226,6 +231,9 @@ const LEVELS = [
     brief: 'Nödsändaren nådde fram. Nordstjärnans dubbeldäckare från Falun hämtade de överlevande i Hofors, men någon ombord var smittad, och nu sprider det sig genom vagnarna. Trapporna till övervåningen finns i vagnarnas ändar. Röda kortet finns på övervåningen i mittvagnen, det blå på undervåningen i den främre. Ta dig till förarhytten och få tåget fram till Falun.',
     outFloor: 'cobble', inFloor: 'trainFloor', inCeil: 'trainCeil', snow: false, par: 150,
     fog: [10, 12, 18], fogD: 0.06, ambOut: [80, 80, 80], ambIn: [88, 86, 82],
+    ride: { speed: 20, station: 'Ryggen', trigger: 23, center: 31, tunnel: [300, 1300, 150],
+      doors: [[18, 0, 'g'], [20, 4, 'o'], [37, 0, 'g'], [39, 4, 'm']],
+      brakeMsg: 'Tåget saktar in vid mötesplatsen i Ryggen. Någon väntar vid spåret.', goMsg: 'Mötet är klart. Tåget rullar vidare mot Falun.' },
     // [in x, y, ut x, y, riktning] för undervåningen, sedan samma för övervåningen
     stairs: [
       [2, 1, 2, 2, 0, 4, 6, 5, 6, 0], [17, 1, 17, 2, 0, 15, 6, 14, 6, Math.PI],

@@ -76,8 +76,31 @@ const Snd = (() => {
       case 'click': tone(t, 'square', 1400, 1400, 0.02, 0.1 * v); break;
       case 'menu': tone(t, 'triangle', 700, 700, 0.04, 0.15 * v); break;
       case 'exit': [392, 523, 659, 784, 659, 784, 1046].forEach((f, i) => tone(t + i * 0.11, 'triangle', f, f, 0.2, 0.22 * v)); break;
+      // tåget: skarvar (två boggier), bromsar, dörrar och signalen före ett utrop
+      case 'rail': for (const k of [0, 0.11]) { noise(t + k, 0.09, 'lowpass', 420, 120, 1.2, 0.32 * v); tone(t + k, 'sine', 70, 45, 0.08, 0.16 * v); } break;
+      case 'brake': noise(t, 3.2, 'bandpass', 3400, 2600, 9, 0.12 * v); tone(t, 'sine', 2900, 2500, 3.0, 0.02 * v, 0, null, 0.6); break;
+      case 'tdoor': noise(t, 0.9, 'highpass', 900, 2400, 0.7, 0.3 * v, pan); tone(t + 0.6, 'square', 160, 120, 0.2, 0.06 * v, pan); break;
+      case 'chime': tone(t, 'sine', 784, 784, 0.5, 0.18 * v, 0, null, 0.01); tone(t + 0.35, 'sine', 622, 622, 0.7, 0.18 * v, 0, null, 0.01); break;
       case 'tally': tone(t, 'square', 1000, 1000, 0.02, 0.06 * v); break;
     }
+  }
+
+  // dovt mullrande från rälsen medan tåget rullar; level 0 tystar det
+  let humSrc = null, humGain = null, humF = null, humL = 0, humTun = false;
+  function hum(level, tunnel) {
+    if (!ac) return;
+    tunnel = !!tunnel; if (Math.abs(level - humL) < 0.02 && tunnel === humTun) return;
+    humL = level; humTun = tunnel;
+    if (!humSrc) {
+      if (level <= 0) return;
+      humSrc = ac.createBufferSource(); humSrc.buffer = noiseBuf; humSrc.loop = true;
+      humF = ac.createBiquadFilter(); humF.type = 'lowpass'; humF.frequency.value = 160; humF.Q.value = 0.7;
+      humGain = ac.createGain(); humGain.gain.value = 0;
+      humSrc.connect(humF); humF.connect(humGain); humGain.connect(sfx); humSrc.start();
+    }
+    const t = ac.currentTime;
+    humGain.gain.setTargetAtTime(Math.max(0, level) * (tunnel ? 0.75 : 0.4), t, 0.25);
+    humF.frequency.setTargetAtTime(tunnel ? 260 : 90 + 110 * Math.min(1, level), t, 0.3);
   }
 
   // ---------- Musik ----------
@@ -129,5 +152,5 @@ const Snd = (() => {
   function stopMusic() { if (musicTimer) { clearInterval(musicTimer); musicTimer = null; } }
   function toggleMusic() { musicOn = !musicOn; if (musicOn) { nextNote = ac ? ac.currentTime + 0.1 : 0; if (!musicTimer) musicTimer = setInterval(tick, 30); } else stopMusic(); return musicOn; }
 
-  return { init, play, startMusic, stopMusic, toggleMusic, get musicOn() { return musicOn; } };
+  return { init, play, hum, startMusic, stopMusic, toggleMusic, get musicOn() { return musicOn; } };
 })();
