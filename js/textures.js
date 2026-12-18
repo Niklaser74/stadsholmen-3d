@@ -533,6 +533,29 @@ const Tex = (() => {
     }
     return toU32(c);
   }
+  // kyrkgolv: stora kalkstensplattor i förband, med en mittgång av röd tegel
+  function churchFloorTex(seed) {
+    const c = mkCanvas(TEX, TEX), g = c.getContext('2d'), r = makeRng(seed);
+    g.fillStyle = '#4a443c'; g.fillRect(0, 0, TEX, TEX);
+    for (let row = 0; row < 4; row++) for (let col = -1; col < 3; col++) {
+      const k = (r() - 0.5) * 26, x = col * 64 + (row % 2) * 32, y = row * 32;
+      g.fillStyle = `rgb(${168 + k},${158 + k},${138 + k})`; g.fillRect(x + 1, y + 1, 62, 30);
+    }
+    grain(c, seed + 2, 10, 22, true);
+    return toU32(c);
+  }
+  // kyrkans tak: vitt kryssvalv med ribbor och målade rankor
+  function churchCeilTex(seed) {
+    const c = mkCanvas(TEX, TEX), g = c.getContext('2d');
+    g.fillStyle = '#e4dccc'; g.fillRect(0, 0, TEX, TEX);
+    grain(c, seed, 6, 16, true);
+    g.strokeStyle = '#a89878'; g.lineWidth = 5;
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(TEX, TEX); g.moveTo(TEX, 0); g.lineTo(0, TEX); g.stroke();
+    g.lineWidth = 7; g.strokeStyle = '#9a8a6a'; g.strokeRect(0, 0, TEX, TEX);
+    g.strokeStyle = 'rgba(70,110,70,0.55)'; g.lineWidth = 1.5;
+    for (const [cx, cy] of [[64, 22], [64, 106], [22, 64], [106, 64]]) { g.beginPath(); g.arc(cx, cy, 9, 0, Math.PI * 2); g.stroke(); g.fillStyle = 'rgba(160,60,50,0.6)'; g.beginPath(); g.arc(cx, cy, 2.5, 0, Math.PI * 2); g.fill(); }
+    return toU32(c);
+  }
   function palaceCeil(seed) {
     const c = mkCanvas(TEX, TEX), g = c.getContext('2d');
     g.fillStyle = '#e6dcc6'; g.fillRect(0, 0, TEX, TEX);
@@ -624,7 +647,7 @@ const Tex = (() => {
     T.jamb = jambTex();
     T.floors = {
       cobble: cobbleTex(81, false), cobbleSnow: cobbleTex(82, true), planks: plankTex(83), flags: flagTex(84), marble: marbleTex(85),
-      beams: beamCeil(86), trainFloor: trainFloorTex(89), trainCeil: trainCeilTex(90), vault: brickTex(87, [92, 46, 36], [60, 56, 52], false), palaceCeil: palaceCeil(88), mineFloor: mineFloorTex(91), mineCeil: mineCeilTex(92),
+      beams: beamCeil(86), trainFloor: trainFloorTex(89), trainCeil: trainCeilTex(90), vault: brickTex(87, [92, 46, 36], [60, 56, 52], false), palaceCeil: palaceCeil(88), mineFloor: mineFloorTex(91), mineCeil: mineCeilTex(92), churchFloor: churchFloorTex(93), churchCeil: churchCeilTex(94),
     };
     T.sky = sky();
   };

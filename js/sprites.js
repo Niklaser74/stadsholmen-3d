@@ -260,6 +260,32 @@ const Spr = (() => {
       g.fillStyle = '#2a2420'; g.fillRect(96, 30, 4, 10); ell(g, 98, 44, 6, 6, '#ffcf70');
       shadeOverlay(g, 0.1);
     },
+    5: g => { // kyrkbänk i trä, sedd framifrån: ryggstöd och gavlar
+      rrect(g, 6, 70, 116, 12, 2, '#6a4628'); rrect(g, 6, 84, 116, 8, 1, '#5a3a20');
+      g.fillStyle = 'rgba(255,220,170,0.14)'; g.fillRect(6, 70, 116, 2);
+      for (let i = 0; i < 4; i++) { g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(10 + i * 30, 73, 26, 1); }
+      rrect(g, 2, 60, 10, 64, 3, '#5a3a20'); rrect(g, 116, 60, 10, 64, 3, '#5a3a20');
+      ell(g, 7, 60, 5, 4, '#6a4628'); ell(g, 121, 60, 5, 4, '#6a4628');
+      g.fillStyle = 'rgba(0,0,0,0.5)'; g.fillRect(12, 92, 104, 4);
+      g.fillStyle = '#3a2614'; g.fillRect(16, 96, 4, 28); g.fillRect(108, 96, 4, 28);
+      shadeOverlay(g, 0.08);
+    },
+    6: g => { // altare: vit duk, två ljus och ett enkelt kors
+      rrect(g, 14, 72, 100, 52, 2, '#8a7a62'); g.fillStyle = '#ece6d8'; g.fillRect(10, 64, 108, 12);
+      g.fillStyle = '#ece6d8'; g.fillRect(10, 76, 14, 30); g.fillRect(104, 76, 14, 30);
+      g.fillStyle = '#b8902e'; g.fillRect(12, 76, 104, 3);
+      g.fillStyle = '#c8a040'; g.fillRect(62, 28, 4, 36); g.fillRect(52, 38, 24, 4);
+      for (const x of [30, 98]) { g.fillStyle = '#c8a040'; g.fillRect(x - 4, 60, 8, 4); g.fillStyle = '#f4efe2'; g.fillRect(x - 2, 40, 4, 20); ell(g, x, 36, 2.5, 4.5, '#ffd070'); ell(g, x, 37, 1.2, 2.5, '#fff8e0'); }
+      shadeOverlay(g, 0.1);
+    },
+    7: g => { // ljuskrona i mässing med levande ljus
+      g.strokeStyle = '#6a5428'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(64, 0); g.lineTo(64, 18); g.stroke();
+      ell(g, 64, 22, 5, 5, '#b8902e'); g.fillStyle = '#a07a24'; g.fillRect(62, 18, 4, 14);
+      g.strokeStyle = '#b8902e'; g.lineWidth = 2;
+      for (const s of [-1, 1]) for (const r of [14, 28]) { g.beginPath(); g.moveTo(64, 30); g.quadraticCurveTo(64 + s * r * 0.6, 40, 64 + s * r, 30); g.stroke(); }
+      for (const x of [36, 50, 64, 78, 92]) { g.fillStyle = '#f4efe2'; g.fillRect(x - 1.5, 20, 3, 9); ell(g, x, 17, 1.8, 3.2, '#ffd070'); ell(g, x, 18, 0.9, 1.6, '#fff8e0'); }
+      ell(g, 64, 34, 3, 3, '#b8902e');
+    },
     Q: g => { // flygblad och fläck
       ell(g, 64, 118, 34, 7, 'rgba(40,10,8,0.75)');
       const r = makeRng(9);
@@ -520,7 +546,7 @@ const Spr = (() => {
       d: dogSet(),
     };
     S.statics = {};
-    for (const k in statics) S.statics[k] = finalizeSprite(sprCanvas(statics[k]), k === 'L' ? [[50, 8, 78, 31, 120]] : k === 'H' ? [[52, 10, 76, 29, 120]] : k === 't' ? [[91, 37, 105, 51, 120]] : k === 'T' ? [[20, 10, 108, 100, 200]] : null);
+    for (const k in statics) S.statics[k] = finalizeSprite(sprCanvas(statics[k]), k === 'L' ? [[50, 8, 78, 31, 120]] : k === 'H' ? [[52, 10, 76, 29, 120]] : k === 't' ? [[91, 37, 105, 51, 120]] : k === '6' ? [[26, 30, 102, 42, 150]] : k === '7' ? [[33, 12, 95, 22, 150]] : k === 'T' ? [[20, 10, 108, 100, 200]] : null);
     S.pickups = {};
     for (const k in pickups) S.pickups[k] = finalizeSprite(sprCanvas(pickups[k]), k === 'l' ? [[72, 114, 82, 117, 60]] : k === 'u' ? [[79, 99, 88, 117, 80]] : null);
     S.weapons = [

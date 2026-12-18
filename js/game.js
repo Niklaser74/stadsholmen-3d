@@ -51,7 +51,7 @@ const EDEF = {
 const URLQ = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new Map();
 const ED = e => EDEF[e.t];
 const ENEMY_CHARS = { g: ['g', 'stand'], h: ['g', 'patrol'], m: ['m', 'stand'], n: ['m', 'patrol'], d: ['d', 'patrol'], o: ['o', 'stand'], Z: ['Z', 'stand'] };
-const STATIC_CHARS = 'LHWTOFKJIUQAt', BLOCKERS = 'LWTOFKJIU';
+const STATIC_CHARS = 'LHWTOFKJIUQAt567', BLOCKERS = 'LWTOFKJIU56';
 const PICKUP_CHARS = 'fxcwkeulsj34';
 const EVIDENCE = { e: [100, 'Konservburk'], u: [500, 'Ficklampa'], l: [1000, 'Nödradio'], s: [5000, 'Karta över säkra platser'] };
 const WEP = [
@@ -134,6 +134,12 @@ function loadLevel(i) {
   }
   for (let i2 = 0; i2 < n; i2++) M.inn[i2] = known[i2] === 1 ? 1 : 0;
   for (const p of pws) M.inn[p.y * w + p.x] = 1;
+  // rum med eget golv och tak, t.ex. kyrkorummet: L.rooms = [[x0, y0, x1, y1, golv, tak]]
+  M.room = new Uint8Array(n); M.roomTex = [null];
+  for (const [x0, y0, x1, y1, f, c] of L.rooms || []) {
+    const k = M.roomTex.length; M.roomTex.push([Tex.floors[f], Tex.floors[c]]);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (M.inn[y * w + x]) M.room[y * w + x] = k;
+  }
   // höga fasader: väggar som gränsar till utomhusgolv
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const idx = y * w + x; if (!M.wall[idx]) continue;
@@ -166,8 +172,10 @@ function buildLight() {
     R[i] = a[0]; Gc[i] = a[1]; B[i] = a[2];
   }
   for (const t of things) {
-    if (t.ch !== 'L' && t.ch !== 'H') continue;
-    const col = t.ch === 'L' ? [255, 176, 96] : [255, 196, 140], rad = t.ch === 'L' ? 5.2 : 4.6, inten = t.ch === 'L' ? 1.7 : 1.45;
+    if (t.ch !== 'L' && t.ch !== 'H' && t.ch !== '7') continue;
+    // gatlykta, hänglampa och ljuskrona (levande ljus: varmare och lite svagare)
+    const col = t.ch === 'L' ? [255, 176, 96] : t.ch === '7' ? [255, 170, 90] : [255, 196, 140];
+    const rad = t.ch === 'L' ? 5.2 : t.ch === '7' ? 4.2 : 4.6, inten = t.ch === 'L' ? 1.7 : t.ch === '7' ? 1.3 : 1.45;
     const x0 = Math.max(0, Math.floor((t.x - rad) * LMR)), x1 = Math.min(lw - 1, Math.ceil((t.x + rad) * LMR));
     const y0 = Math.max(0, Math.floor((t.y - rad) * LMR)), y1 = Math.min(lh - 1, Math.ceil((t.y + rad) * LMR));
     for (let ly = y0; ly <= y1; ly++) for (let lx = x0; lx <= x1; lx++) {
@@ -207,7 +215,7 @@ function shade(c, mr, mg, mb, ft, fr, fg, fb) {
 function renderFloors(px, py, dx, dy, plx, ply) {
   const L = M.L, fT = Tex.floors[L.outFloor], iT = Tex.floors[L.inFloor], cT = Tex.floors[L.inCeil], sky = Tex.sky;
   const fr = L.fog[0], fg = L.fog[1], fb = L.fog[2];
-  const w = M.w, h = M.h, inn = M.inn, lmW = M.lmW, lmH = M.lmH, LR = M.lmR, LG = M.lmG, LB = M.lmB;
+  const w = M.w, h = M.h, inn = M.inn, lmW = M.lmW, lmH = M.lmH, LR = M.lmR, LG = M.lmG, LB = M.lmB, room = M.room, roomTex = M.roomTex;
   const fl = (G.flash * 90) | 0;
   const rdx0 = dx - plx, rdy0 = dy - ply, rdx1 = dx + plx, rdy1 = dy + ply;
   const half = HALF | 0, IT = L.inTall;
@@ -231,8 +239,9 @@ function renderFloors(px, py, dx, dy, plx, ply) {
       const li = ly * lmW + lx;
       const mr = LR[li] + fl, mg = LG[li] + fl, mb = LB[li] + fl;
       if (inn[idx]) {
-        if (needF) buf[o] = shade(iT[ti], mr, mg, mb, ft, fr, fg, fb);
-        if (needC) buf[oc] = shade(cT[ti], (mr * 3) >> 2, (mg * 3) >> 2, (mb * 3) >> 2, ft, fr, fg, fb);
+        const rk = room[idx], rT = rk ? roomTex[rk] : null;
+        if (needF) buf[o] = shade((rT ? rT[0] : iT)[ti], mr, mg, mb, ft, fr, fg, fb);
+        if (needC) buf[oc] = shade((rT ? rT[1] : cT)[ti], (mr * 3) >> 2, (mg * 3) >> 2, (mb * 3) >> 2, ft, fr, fg, fb);
       } else {
         if (needF) buf[o] = shade(fT[ti], mr, mg, mb, ft, fr, fg, fb);
         if (needC) buf[oc] = sky[skyRow + colSky[x]];
@@ -404,7 +413,7 @@ function renderSprites(px, py, dx, dy, plx, ply) {
   for (const t of things) {
     if (t.taken) continue;
     const ddx = t.x - px, ddy = t.y - py; const d2 = ddx * ddx + ddy * ddy; if (d2 > 1600) continue;
-    spriteList.push({ x: t.x, y: t.y, d2, tex: t.kind === 'static' ? Spr.statics[t.ch] : Spr.pickups[t.ch], scale: 1, lift: t.ch === 'H' && M.L.inTall ? M.L.inTall - 1 : 0 });
+    spriteList.push({ x: t.x, y: t.y, d2, tex: t.kind === 'static' ? Spr.statics[t.ch] : Spr.pickups[t.ch], scale: 1, lift: (t.ch === 'H' || t.ch === '7') && M.L.inTall ? M.L.inTall - 1 : 0 });
   }
   for (const e of enemies) {
     const ddx = e.x - px, ddy = e.y - py; const d2 = ddx * ddx + ddy * ddy; if (d2 > 1600) continue;

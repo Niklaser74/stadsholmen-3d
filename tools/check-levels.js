@@ -9,7 +9,7 @@ function checkLevel(L, log = console.log, quiet = false) {
   const g = buildGrid(L);
   log(`\n== ${L.title}: ${L.name} (${L.w}x${L.h})`);
   if (!quiet) log(g.map((r, y) => String(y).padStart(2) + ' ' + r.join('')).join('\n'));
-  let start = null; const exits = []; const keys = {}; const blockers = new Set('LWTOFKJIU');
+  let start = null; const exits = []; const keys = {}; const blockers = new Set('LWTOFKJIU56');
   g.forEach((r, y) => r.forEach((c, x) => {
     if ('^>v<'.includes(c)) start = [x, y];
     if (c === 'X') exits.push([x, y]);

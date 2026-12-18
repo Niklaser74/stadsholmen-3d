@@ -272,6 +272,7 @@ const LEVELS = [
     name: 'Falun', title: 'Uppdrag 7', w: 48, h: 48, fill: 'B',
     brief: 'Tåget kom fram, men lägret vid Stora Torget föll under natten när smittan tog sig förbi vakterna. Räddningstjänstens ledningscentral ligger i kvarteret sydväst om torget, och därifrån startas varningssirenerna. Röda kortet till centralen fanns hos lägrets ledning i Kristine kyrka, öster om torget. Hämta det och starta sirenerna, så att de överlevande i stan vet att de ska söka skydd.',
     tall: 3, outFloor: 'cobbleSnow', inFloor: 'planks', inCeil: 'beams', snow: true, par: 280,
+    rooms: [[29, 22, 39, 26, 'churchFloor', 'churchCeil']],
     fog: [14,18,34], fogD: 0.07, ambOut: [70,78,112], ambIn: [62,56,50],
     ops: [
       ['r', 2, 0, 7, 0, 'R'], ['r', 27, 0, 35, 1, 'R'], ['r', 2, 1, 2, 3, 'R'], ['r', 3, 1, 6, 2, ','], ['r', 7, 1, 7, 3, 'R'], ['r', 12, 1, 13, 3, ','],
@@ -323,7 +324,11 @@ const LEVELS = [
       ['s', 4, 45, 'o'], ['s', 7, 45, 'H'], ['s', 9, 45, 'c'], ['s', 10, 45, 'm'], ['s', 35, 45, 'h'], ['s', 11, 46, 'g'],
       // handjusteringar: huset i nordväst hade sin dörr mot en vägg och stängs helt; röda kortet flyttas till Kristine kyrka
       ['r', 3, 1, 6, 2, 'R'], ['s', 5, 3, 'R'],
-      ['s', 8, 36, ','], ['s', 33, 25, '3'],
+      ['s', 8, 36, ','], ['s', 33, 25, ','],
+      // Kristine kyrka: altare i koret, bänkrader på båda sidor om mittgången, ljuskronor och röda kortet vid altaret
+      ['s', 39, 24, '6'], ['s', 38, 24, '3'], ['s', 38, 22, 'c'], ['s', 37, 26, 'g'],
+      ['s', 32, 23, '5'], ['s', 34, 23, '5'], ['s', 36, 23, '5'], ['s', 32, 25, '5'], ['s', 34, 25, '5'], ['s', 36, 25, '5'],
+      ['s', 37, 22, '7'], ['s', 33, 24, '7'], ['s', 30, 22, ','], ['s', 30, 26, '7'],
     ],
   },
   {
