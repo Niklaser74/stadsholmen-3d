@@ -1156,6 +1156,40 @@ function afterDeath() {
   } else { G.mode = 'gameover'; G.modeT = 0; G.hasGame = false; }
 }
 
+// ---------- Sparning ----------
+// Vid starten av varje bana sparas läget i webbläsaren, så att man kan fortsätta därifrån.
+const SAVE_KEY = 'stadsholmen3d.save';
+let savedCache;  // undefined = inte läst än; menyn frågar varje bildruta
+function saveCheckpoint() {
+  savedCache = undefined;
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, level: G.level, diff: G.diff, score: G.score, lives: G.lives, nextLife: G.nextLife,
+      health: P.health, ammo: P.ammo, weapons: P.weapons, cur: P.cur, best: P.best }));
+  } catch (e) { /* privat läge eller full lagring: spelet fungerar utan sparning */ }
+}
+function loadCheckpoint() {
+  if (savedCache !== undefined) return savedCache;
+  try {
+    const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
+    savedCache = d && d.v === 1 && Number.isInteger(d.level) && d.level >= 0 && d.level < LEVELS.length ? d : null;
+  } catch (e) { savedCache = null; }
+  return savedCache;
+}
+function clearCheckpoint() { savedCache = null; try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ingen lagring */ } }
+function continueGame() {
+  const d = loadCheckpoint(); if (!d) return;
+  G.diff = Math.min(DIFFS.length - 1, Math.max(0, d.diff | 0));
+  G.level = d.level; G.score = d.score | 0; G.lives = Math.max(0, d.lives | 0); G.nextLife = d.nextLife || 40000; G.hasGame = true;
+  P = newPlayer();
+  P.health = Math.min(100, Math.max(1, d.health | 0)); P.ammo = Math.min(99, Math.max(0, d.ammo | 0));
+  if (Array.isArray(d.weapons) && d.weapons.length === 4) P.weapons = d.weapons.map(Boolean);
+  P.weapons[0] = P.weapons[1] = true;
+  P.best = P.weapons[d.best] ? d.best : 1; P.cur = P.weapons[d.cur] ? d.cur : P.best;
+  G.mode = 'briefing'; G.modeT = 0;
+  loadLevel(G.level);
+  Snd.startMusic(G.level);
+}
+
 // ---------- Menyer och skärmar ----------
 function startGame() {
   G.score = 0; G.lives = 3; G.nextLife = 40000; G.level = 0; G.hasGame = true;
@@ -1163,6 +1197,7 @@ function startGame() {
   P = newPlayer();
   G.mode = 'briefing'; G.modeT = 0;
   loadLevel(G.level);
+  saveCheckpoint();
   Snd.startMusic(0);
 }
 function beginLevel() {
@@ -1171,12 +1206,15 @@ function beginLevel() {
   message(`${M.L.title}: ${M.L.name}`);
 }
 function nextLevel() {
-  if (G.level + 1 >= LEVELS.length) { G.mode = 'victory'; G.modeT = 0; G.hasGame = false; return; }
+  if (G.level + 1 >= LEVELS.length) { G.mode = 'victory'; G.modeT = 0; G.hasGame = false; clearCheckpoint(); return; }
   G.level++; P.keys = { '3': false, '4': false };
-  loadLevel(G.level); G.mode = 'briefing'; G.modeT = 0; Snd.startMusic(G.level);
+  loadLevel(G.level); G.mode = 'briefing'; G.modeT = 0; saveCheckpoint(); Snd.startMusic(G.level);
 }
 function menuItems() {
-  if (G.mode === 'title') return ['Nytt spel', 'Kontroller', `Grafik: ${QUALITY[qIdx].name}`, `Musik: ${Snd.musicOn ? 'På' : 'Av'}`, 'Om spelet'];
+  if (G.mode === 'title') {
+    const d = loadCheckpoint(), rest = ['Nytt spel', 'Kontroller', `Grafik: ${QUALITY[qIdx].name}`, `Musik: ${Snd.musicOn ? 'På' : 'Av'}`, 'Om spelet'];
+    return d ? [`Fortsätt: ${LEVELS[d.level].title}, ${LEVELS[d.level].name}`].concat(rest) : rest;
+  }
   if (G.mode === 'diff') return IS_TOUCH ? DIFFS.map(d => d.name).concat('Tillbaka') : DIFFS.map(d => d.name);
   if (G.mode === 'paused') return ['Fortsätt', `Grafik: ${QUALITY[qIdx].name}`, `Musik: ${Snd.musicOn ? 'På' : 'Av'}`, 'Avsluta till huvudmenyn'];
   return [];
@@ -1185,7 +1223,8 @@ function menuSelect() {
   const it = menuItems()[G.menu] || '';
   Snd.play('menu');
   if (G.mode === 'title') {
-    if (it === 'Nytt spel') { G.mode = 'diff'; G.menu = G.diff; }
+    if (it.startsWith('Fortsätt')) continueGame();
+    else if (it === 'Nytt spel') { G.mode = 'diff'; G.menu = G.diff; }
     else if (it === 'Kontroller') G.mode = 'help';
     else if (it.startsWith('Grafik')) setQuality((qIdx + 1) % QUALITY.length);
     else if (it.startsWith('Musik')) Snd.toggleMusic();
