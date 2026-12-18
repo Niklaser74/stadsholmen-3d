@@ -1599,7 +1599,7 @@ function drawMenu() {
   if (G.mode === 'about') {
     textCenter('OM SPELET', 70, 24, '#ffe8c8', 900);
     let y = wrapText('Stadsholmen 3D är ett fristående spel i stil med 90-talets korridorskjutare. Grafik, banor, ljud och musik är gjorda från grunden och genereras i webbläsaren.', 110, 13, 480);
-    y = wrapText('En smitta bryter ut i Stockholm en snöig decembernatt. Du är polis i Gamla stan när de första smittade går till anfall. Ta dig genom staden och ombord på nattåget norrut, vidare till Robertsholm utanför Hofors, där det ska finnas en nödsändare, och därifrån med räddningståget till Falun, där lägret vid Stora Torget har fallit, och till sist ner i Falu gruva. Smittan, tågbolaget Nordstjärnan och händelserna är påhittade.', y + 14, 13, 480);
+    y = wrapText('En smitta bryter ut i Stockholm en snöig decembernatt. Du är polis i Gamla stan när de första smittade går till anfall. Ta dig genom staden och ombord på nattåget norrut, vidare till Robertsholm utanför Hofors, där det ska finnas en nödsändare, och därifrån med räddningståget till Falun, där lägret vid Stora Torget har fallit, ner i Falu gruva och till sist med nattåget mot Östersund. Smittan, tågbolaget Nordstjärnan och händelserna är påhittade.', y + 14, 13, 480);
     y = wrapText('Banorna Robertsholm och Falun bygger på kartdata från OpenStreetMap (© OpenStreetMap-bidragsgivare, openstreetmap.org/copyright), Robertsholm även på husdata från Microsoft Global ML Building Footprints, båda under ODbL.', y + 14, 12, 480, '#9fb0c8');
     wrapText(IS_TOUCH ? 'Tryck för att gå tillbaka.' : 'Tryck Enter eller Esc för att gå tillbaka.', y + 22, 12, 480, '#7f8ea4');
   }
@@ -1620,8 +1620,8 @@ function drawMenu() {
   }
   if (G.mode === 'victory') {
     ctx.fillStyle = 'rgba(4,8,16,0.85)'; ctx.fillRect(0, 0, W, H);
-    textCenter('I SKYDD', 120, 32, '#ffe8c8', 900);
-    const y = wrapText('Skyddsrummets port glider igen bakom de sista överlevande. Djupt nere i Falu gruva brinner lamporna, någon sätter på kaffe, och ovan jord ljuder sirenerna fortfarande över stan. Smittan är inte över, men ni har klarat natten. När första skiftet tittar upp genom schaktet i gryningen har det slutat snöa.', 165, 14, 470);
+    textCenter('NORRUT', 120, 32, '#ffe8c8', 900);
+    const y = wrapText('Kopplet släpper, och de smittade vagnarna blir kvar i snön medan loket drar vidare genom natten. I gryningen rullar ni in i Östersund, där vakterna på perrongen bär reflexvästar och någon delar ut varm soppa. Smittan är inte över, men den här natten tog ni er hela vägen norrut.', 165, 14, 470);
     textCenter(`Slutpoäng: ${G.score}`, y + 30, 22, '#ffd060', 800);
     if (G.modeT > 1.5 && G.modeT % 1 < 0.7) textCenter(OK_TXT, y + 75, 14, '#fff', 600);
   }

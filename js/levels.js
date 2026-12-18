@@ -378,6 +378,57 @@ const LEVELS = [
       ['s', 43, 22, 'X'],
     ],
   },
+  {
+    // Nattåget: två sovvagnar, restaurangvagn, resgodsvagn och lok. Handbyggd. Sovvagnarna har en
+    // korridor längs norra sidan (rad 1) och kupéer på 2 × 2 rutor söder om den, med en dörr var.
+    name: 'Nattåget', title: 'Uppdrag 9', w: 74, h: 6, fill: 'N',
+    inTall: 1.4,
+    brief: 'Efter ett dygn i skyddsrummet kom beskedet över nödradion: längre norrut håller städerna stånd. Nordstjärnans nattåg från Falun tar de överlevande mot Östersund, men någon i sovvagnarna bar på smittan, och vid midnatt bröt den ut. Röda kortet till restaurangvagnen har konduktören i den främre sovvagnen, det blå ligger i restaurangvagnens kök. Ta dig fram till loket, där de friska har samlats, och koppla loss vagnarna bakom er.',
+    outFloor: 'cobble', inFloor: 'trainFloor', inCeil: 'trainCeil', snow: false, par: 170,
+    fog: [8, 9, 14], fogD: 0.06, ambOut: [70, 70, 76], ambIn: [82, 80, 84],
+    ride: { speed: 26, station: 'Ockelbo', trigger: 36, center: 38, tunnel: [500, 1400, 180],
+      doors: [[38, 0, 'g'], [44, 5, 'o'], [24, 0, 'h'], [57, 5, 'g']],
+      brakeMsg: 'Tåget bromsar in mot Ockelbo. Det står folk på perrongen mitt i natten.', goMsg: 'Tåget lämnar Ockelbo och fortsätter norrut.' },
+    ops: [
+      ['r', 1, 1, 72, 4, ','],
+      ['r', 0, 1, 0, 4, 'M'], ['r', 73, 1, 73, 4, 'M'], ['s', 73, 2, 'X'],
+      // gavlar mellan vagnarna
+      ['r', 17, 1, 17, 4, 'M'], ['r', 34, 1, 34, 4, 'M'], ['r', 52, 1, 52, 4, 'M'], ['r', 65, 1, 65, 4, 'M'],
+      ['s', 17, 1, 'D'], ['s', 34, 1, '1'], ['s', 52, 2, '2'], ['s', 65, 2, 'D'],
+      // bakre sovvagnen: kupéväggen och mellanväggar, en dörr per kupé, en brits i varje kupé
+      ['r', 1, 2, 16, 2, 'M'],
+      ['r', 1, 3, 1, 4, 'M'], ['r', 4, 3, 4, 4, 'M'], ['r', 7, 3, 7, 4, 'M'], ['r', 10, 3, 10, 4, 'M'], ['r', 13, 3, 13, 4, 'M'], ['r', 16, 3, 16, 4, 'M'],
+      ['s', 3, 2, 'D'], ['s', 6, 2, 'D'], ['s', 9, 2, 'D'], ['s', 12, 2, 'D'], ['s', 15, 2, 'D'],
+      ['s', 2, 4, 'I'], ['s', 5, 4, 'I'], ['s', 8, 4, 'I'], ['s', 11, 4, 'I'], ['s', 14, 4, 'I'],
+      ['s', 1, 1, '>'],
+      ['s', 4, 1, 'H'], ['s', 10, 1, 'H'], ['s', 15, 1, 'H'], ['s', 12, 1, 'g'],
+      ['s', 2, 3, 'H'], ['s', 6, 3, 'H'], ['s', 9, 3, 'H'], ['s', 12, 3, 'H'], ['s', 14, 3, 'H'],
+      ['s', 3, 4, 'c'], ['s', 5, 3, 'g'], ['s', 6, 4, 'e'], ['s', 8, 3, 'w'], ['s', 9, 4, 'g'],
+      ['s', 11, 3, 'f'], ['s', 12, 4, 'u'], ['s', 15, 3, 'o'], ['s', 15, 4, 'c'],
+      // främre sovvagnen: konduktörens kupé i mitten har röda kortet, en spottare längst fram i korridoren
+      ['r', 18, 2, 33, 2, 'M'],
+      ['r', 18, 3, 18, 4, 'M'], ['r', 21, 3, 21, 4, 'M'], ['r', 24, 3, 24, 4, 'M'], ['r', 27, 3, 27, 4, 'M'], ['r', 30, 3, 30, 4, 'M'], ['r', 33, 3, 33, 4, 'M'],
+      ['s', 20, 2, 'D'], ['s', 23, 2, 'D'], ['s', 26, 2, 'D'], ['s', 29, 2, 'D'], ['s', 32, 2, 'D'],
+      ['s', 19, 4, 'I'], ['s', 22, 4, 'I'], ['s', 25, 4, 'I'], ['s', 28, 4, 'I'], ['s', 31, 4, 'I'],
+      ['s', 21, 1, 'H'], ['s', 27, 1, 'H'], ['s', 33, 1, 'H'], ['s', 22, 1, 'h'], ['s', 31, 1, 'z'],
+      ['s', 19, 3, 'H'], ['s', 23, 3, 'H'], ['s', 26, 3, 'H'], ['s', 28, 3, 'H'], ['s', 31, 3, 'H'],
+      ['s', 20, 4, 'm'], ['s', 22, 3, 'g'], ['s', 23, 4, 'x'], ['s', 25, 3, 'g'], ['s', 26, 4, '3'],
+      ['s', 29, 3, 'o'], ['s', 29, 4, 'c'], ['s', 32, 3, 'l'], ['s', 32, 4, 'f'],
+      // restaurangvagnen: bord längs fönstren, köket bakom en vägg längst fram
+      ['s', 37, 1, 'K'], ['s', 37, 4, 'K'], ['s', 40, 1, 'K'], ['s', 40, 4, 'K'], ['s', 43, 1, 'K'], ['s', 43, 4, 'K'],
+      ['r', 46, 1, 46, 3, 'M'],
+      ['s', 38, 2, 'H'], ['s', 42, 2, 'H'], ['s', 49, 2, 'H'],
+      ['s', 41, 2, 'm'], ['s', 38, 3, 'g'], ['s', 44, 3, 'o'], ['s', 45, 1, 'z'], ['s', 36, 4, 'c'], ['s', 44, 1, 'f'],
+      ['s', 49, 3, 'g'], ['s', 50, 1, '4'], ['s', 51, 4, 'x'], ['s', 51, 1, 'k'],
+      // resgodsvagnen: lådor i sicksack
+      ['s', 55, 1, 'U'], ['s', 55, 2, 'U'], ['s', 58, 3, 'U'], ['s', 58, 4, 'U'], ['s', 61, 1, 'U'], ['s', 61, 2, 'U'],
+      ['s', 60, 2, 'H'], ['s', 57, 2, 'm'], ['s', 60, 3, 'g'], ['s', 62, 1, 'h'],
+      ['s', 54, 4, 's'], ['s', 59, 1, 'c'], ['s', 64, 4, 'e'],
+      // loket: maskinrummet och hytten
+      ['r', 67, 1, 70, 1, 'M'], ['r', 67, 4, 70, 4, 'M'],
+      ['s', 68, 2, 'H'], ['s', 69, 2, 'm'], ['s', 71, 3, 'g'], ['s', 72, 1, 'x'],
+    ],
+  },
 ];
 
 function buildGrid(L) {
