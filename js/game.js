@@ -1487,7 +1487,7 @@ let savedCache;  // undefined = inte läst än; menyn frågar varje bildruta
 function saveCheckpoint() {
   savedCache = undefined;
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, level: G.level, diff: G.diff, score: G.score, lives: G.lives, nextLife: G.nextLife,
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 3, level: G.level, diff: G.diff, score: G.score, lives: G.lives, nextLife: G.nextLife,
       health: P.health, ammo: P.ammo, weapons: P.weapons, cur: P.cur, best: P.best }));
   } catch (e) { /* privat läge eller full lagring: spelet fungerar utan sparning */ }
 }
@@ -1497,7 +1497,9 @@ function loadCheckpoint() {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
     // version 1 hade inte Stockholm C och Gävle C (bana 4 och 5): flytta senare banor två steg
     if (d && d.v === 1 && Number.isInteger(d.level)) { if (d.level >= 3) d.level += 2; d.v = 2; }
-    savedCache = d && d.v === 2 && Number.isInteger(d.level) && d.level >= 0 && d.level < LEVELS.length ? d : null;
+    // version 2 hade inte Sandviken (bana 6) och Borlänge (bana 12): Regionaltåget–Falu gruva flyttas ett steg, Nattåget två
+    if (d && d.v === 2 && Number.isInteger(d.level)) { if (d.level >= 10) d.level += 2; else if (d.level >= 5) d.level += 1; d.v = 3; }
+    savedCache = d && d.v === 3 && Number.isInteger(d.level) && d.level >= 0 && d.level < LEVELS.length ? d : null;
   } catch (e) { savedCache = null; }
   return savedCache;
 }
@@ -1637,8 +1639,8 @@ function drawMenu() {
   if (G.mode === 'about') {
     textCenter('OM SPELET', 70, 24, '#ffe8c8', 900);
     let y = wrapText('Stadsholmen 3D är ett fristående spel i stil med 90-talets korridorskjutare. Grafik, banor, ljud och musik är gjorda från grunden och genereras i webbläsaren.', 110, 13, 480);
-    y = wrapText('En smitta bryter ut i Stockholm en snöig decembernatt. Du är polis i Gamla stan när de första smittade går till anfall. Ta dig genom staden och ombord på nattåget norrut, genom Gävle i snöstorm, vidare till Robertsholm utanför Hofors, där det ska finnas en nödsändare, och därifrån med räddningståget till Falun, där lägret vid Stora Torget har fallit, ner i Falu gruva och till sist med nattåget mot Östersund. Smittan, tågbolaget Nordstjärnan och händelserna är påhittade.', y + 14, 13, 480);
-    y = wrapText('Banorna Robertsholm, Gävle C och Falun bygger på kartdata från OpenStreetMap (© OpenStreetMap-bidragsgivare, openstreetmap.org/copyright), Robertsholm även på husdata från Microsoft Global ML Building Footprints, båda under ODbL.', y + 14, 12, 480, '#9fb0c8');
+    y = wrapText('En smitta bryter ut i Stockholm en snöig decembernatt. Du är polis i Gamla stan när de första smittade går till anfall. Ta dig genom staden och ombord på nattåget norrut, genom Gävle och Sandviken i snöstorm, vidare till Robertsholm utanför Hofors, där det ska finnas en nödsändare, och därifrån med räddningståget till Falun, där lägret vid Stora Torget har fallit, ner i Falu gruva och till sist via Borlänge med nattåget mot Östersund. Smittan, tågbolaget Nordstjärnan och händelserna är påhittade.', y + 14, 13, 480);
+    y = wrapText('Banorna Gävle C, Sandviken, Robertsholm, Falun och Borlänge bygger på kartdata från OpenStreetMap (© OpenStreetMap-bidragsgivare, openstreetmap.org/copyright), Robertsholm även på husdata från Microsoft Global ML Building Footprints, båda under ODbL.', y + 14, 12, 480, '#9fb0c8');
     wrapText(IS_TOUCH ? 'Tryck för att gå tillbaka.' : 'Tryck Enter eller Esc för att gå tillbaka.', y + 22, 12, 480, '#7f8ea4');
   }
   if (G.mode === 'briefing') {
