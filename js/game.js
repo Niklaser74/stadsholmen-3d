@@ -716,7 +716,7 @@ function renderSprites(px, py, dx, dy, plx, ply) {
 // tak på höjden IT (ögat sitter på 0,5): raden r ligger på avståndet (IT - 0,5) * VH / (HALF - r)
 function renderHighCeiling(px, py, rdx0, rdy0, rdx1, rdy1, IT) {
   const L = M.L, cT = Tex.floors[L.inCeil], sky = L.storm ? Tex.stormSky : Tex.sky, fr = L.fog[0], fg = L.fog[1], fb = L.fog[2];
-  const w = M.w, h = M.h, inn = M.inn, lmW = M.lmW, lmH = M.lmH, LR = M.lmR, LG = M.lmG, LB = M.lmB, fl = (G.flash * 90) | 0;
+  const w = M.w, h = M.h, inn = M.inn, room = M.room, roomTex = M.roomTex, lmW = M.lmW, lmH = M.lmH, LR = M.lmR, LG = M.lmG, LB = M.lmB, fl = (G.flash * 90) | 0;
   for (let r = 0; r < (HALF | 0); r++) {
     const rowDist = (IT - 0.5) * VH / (HALF - r - 0.5);
     const ft = ((1 - Math.exp(-rowDist * L.fogD)) * 256) | 0;
@@ -731,7 +731,9 @@ function renderHighCeiling(px, py, rdx0, rdy0, rdx1, rdy1, IT) {
       const ti = ((((fy - cy) * TEX) | 0) << 7) + (((fx - cx) * TEX) | 0);
       let lx = (fx * LMR) | 0, ly = (fy * LMR) | 0; if (lx >= lmW) lx = lmW - 1; if (ly >= lmH) ly = lmH - 1;
       const li = ly * lmW + lx;
-      buf[o] = shade(cT[ti], ((LR[li] + fl) * 3) >> 2, ((LG[li] + fl) * 3) >> 2, ((LB[li] + fl) * 3) >> 2, ft, fr, fg, fb);
+      // rum med eget tak (L.rooms) gäller även när taket är högt
+      const rk = room[idx];
+      buf[o] = shade((rk ? roomTex[rk][1] : cT)[ti], ((LR[li] + fl) * 3) >> 2, ((LG[li] + fl) * 3) >> 2, ((LB[li] + fl) * 3) >> 2, ft, fr, fg, fb);
     }
   }
 }
