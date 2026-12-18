@@ -117,6 +117,13 @@ const Spr = (() => {
     ell(g, bite ? 51 : 48, 68 + reach * 1.6, 5, 4.5, o.skin); ell(g, bite ? 77 : 81, 66 + reach * 1.6 - ph * 2, 5, 4.5, o.skin);
     shadeOverlay(g, 0.22);
     if (pose === 'pain') { ell(g, 62, 58, 6, 5, 'rgba(110,0,0,0.95)'); ell(g, 68, 66, 3, 3, 'rgba(90,0,0,0.9)'); }
+    if (o.spit) {
+      // spottaren: svullen hals och grön galla över bröstet, en droppe som hänger från munnen
+      ell(g, 64, 45, 9, 6, o.skin); ell(g, 64, 46, 7, 4, 'rgba(120,150,40,0.35)');
+      ell(g, 62, 56, 7, 9, 'rgba(110,160,30,0.55)'); ell(g, 70, 70, 4, 6, 'rgba(100,150,30,0.5)');
+      if (bite) { ell(g, 66, 40, 4, 3, '#b4e040'); limb(g, 66, 42, 67, 49, 2.5, '#9ad030'); }
+      else limb(g, 65, 39, 66, 46, 2, 'rgba(150,200,40,0.85)');
+    }
     g.restore();
   }
   function zombieSet(o) {
@@ -544,7 +551,14 @@ const Spr = (() => {
       o: zombieSet({ top: '#3a2a2a', sleeve: '#2e2222', pants: '#1e1e22', shoes: '#101010', skin: '#a7ad9a', hair: '#6a5a40', eyes: '#f0e8b0', tilt: 0.3, lean: 0.16 }),
       Z: zombieSet({ top: '#4a4038', sleeve: '#3e352e', pants: '#2a2622', shoes: '#0e0c0a', skin: '#86907a', eyes: '#ff9060', tilt: 0.05, lean: 0.03, wide: 1.55, jacket: '#26201c' }),
       d: dogSet(),
+      // spottaren: uppsvälld, gröngul hy, spottar galla på avstånd
+      p: zombieSet({ top: '#4e5a3a', sleeve: '#46512f', pants: '#3a3226', shoes: '#16140f', skin: '#a8b07e', eyes: '#e8f070', tilt: 0.12, lean: 0.05, wide: 1.12, spit: true }),
     };
+    // klumpen av galla som spottaren kastar: lyser svagt
+    S.spit = finalizeSprite(sprCanvas(g => {
+      ell(g, 64, 62, 9, 8, 'rgba(120,180,30,0.5)'); ell(g, 64, 62, 6, 5.5, '#a6e030'); ell(g, 62, 60, 2.5, 2, '#eaffa0');
+      ell(g, 71, 64, 2.5, 2, '#8ac020'); ell(g, 56, 65, 2, 1.6, '#8ac020');
+    }), [[52, 52, 76, 72, 40]]);
     S.statics = {};
     for (const k in statics) S.statics[k] = finalizeSprite(sprCanvas(statics[k]), k === 'L' ? [[50, 8, 78, 31, 120]] : k === 'H' ? [[52, 10, 76, 29, 120]] : k === 't' ? [[91, 37, 105, 51, 120]] : k === '6' ? [[26, 30, 102, 42, 150]] : k === '7' ? [[33, 12, 95, 22, 150]] : k === 'T' ? [[20, 10, 108, 100, 200]] : null);
     S.pickups = {};

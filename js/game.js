@@ -45,12 +45,13 @@ const EDEF = {
   m: { spr: 'm', hp: 120, speed: 0.6, score: 250, burst: 1, rate: 0.6, aim: 0.75, cool: 1.4, react: 1.1, drop: 0.25, melee: true, zombie: true, dmg: [14, 26], reach: 1.35, wide: 0.28, head: [0.048, 0.11], sound: 'zgroan', die: 'zdie', bite: 'zbite' },
   o: { spr: 'o', hp: 30, speed: 2.3, score: 200, burst: 1, rate: 0.35, aim: 0.3, cool: 0.8, react: 0.4, drop: 0.25, melee: true, zombie: true, dmg: [5, 11], reach: 1.15, head: [0.145, 0.085], sound: 'zgroan', die: 'zdie', bite: 'zbite' },
   d: { spr: 'd', hp: 18, speed: 3.0, score: 200, burst: 1, rate: 0.3, aim: 0.18, cool: 0.6, react: 0.25, drop: 0, melee: true, zombie: true, sound: 'zdog', bite: 'zdog', die: 'dogdie' },
+  p: { spr: 'p', hp: 55, speed: 0.7, score: 300, burst: 1, rate: 0.6, aim: 0.7, cool: 2.0, react: 0.8, drop: 0.25, zombie: true, spit: true, keep: 5, dmg: [8, 15], head: [0.049, 0.09], sound: 'zgroan', die: 'zdie', bite: 'zbite' },
   Z: { spr: 'Z', hp: 900, speed: 0.75, score: 5000, burst: 1, rate: 0.7, aim: 0.6, cool: 1.0, react: 0.3, drop: 0, melee: true, zombie: true, boss: true, dmg: [20, 34], reach: 1.6, head: [0.038, 0.12], sound: 'zgroan', die: 'bossdie', bite: 'zbite' },
 };
 // ?bana=N i adressen startar på bana N
 const URLQ = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new Map();
 const ED = e => EDEF[e.t];
-const ENEMY_CHARS = { g: ['g', 'stand'], h: ['g', 'patrol'], m: ['m', 'stand'], n: ['m', 'patrol'], d: ['d', 'patrol'], o: ['o', 'stand'], Z: ['Z', 'stand'] };
+const ENEMY_CHARS = { g: ['g', 'stand'], h: ['g', 'patrol'], m: ['m', 'stand'], n: ['m', 'patrol'], d: ['d', 'patrol'], o: ['o', 'stand'], z: ['p', 'stand'], Z: ['Z', 'stand'] };
 const STATIC_CHARS = 'LHWTOFKJIUQAt567', BLOCKERS = 'LWTOFKJIU56';
 const PICKUP_CHARS = 'fxcwkeulsj34';
 const EVIDENCE = { e: [100, 'Konservburk'], u: [500, 'Ficklampa'], l: [1000, 'Nödradio'], s: [5000, 'Karta över säkra platser'] };
@@ -86,7 +87,7 @@ function loadLevel(i) {
   M = { L, w, h, wall: new Uint8Array(n), push: new Uint8Array(n), inn: new Uint8Array(n), door: new Int16Array(n).fill(-1),
     block: new Uint8Array(n), tall: new Uint8Array(n), seen: new Uint8Array(n), pwc: new Uint8Array(n), dist: new Int16Array(n) };
   noiseStamp = new Uint32Array(n);
-  doors = []; pws = []; things = []; enemies = [];
+  doors = []; pws = []; things = []; enemies = []; spits = [];
   stats = { kills: 0, killsT: 0, secrets: 0, secretsT: 0, ev: 0, evT: 0, time: 0 };
   const known = new Int8Array(n).fill(-1);
   const isW = (x, y) => x < 0 || y < 0 || x >= w || y >= h || isWallChar(g[y][x]);
@@ -421,6 +422,7 @@ function renderSprites(px, py, dx, dy, plx, ply) {
     const ddx = e.x - px, ddy = e.y - py; const d2 = ddx * ddx + ddy * ddy; if (d2 > 1600) continue;
     spriteList.push({ x: e.x, y: e.y, d2, tex: enemyTex(e), scale: 1, lift: 0, e });
   }
+  for (const s of spits) { const ddx = s.x - px, ddy = s.y - py; spriteList.push({ x: s.x, y: s.y, d2: ddx * ddx + ddy * ddy, tex: Spr.spit, scale: 1, lift: 0 }); }
   spriteList.sort((a, b) => b.d2 - a.d2);
   const invDet = 1 / (plx * dy - dx * ply);
   const L = M.L, fr = L.fog[0], fg = L.fog[1], fb = L.fog[2], fl = (G.flash * 90) | 0;
@@ -593,6 +595,8 @@ function drawHUD() {
 function drawOverlays() {
   // kort mörkläggning när man tar en trappa
   if (G.stairT > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, G.stairT * 2.6)})`; ctx.fillRect(0, 0, W, VH); }
+  // galla i ansiktet: grönt skimmer som klingar av
+  if (G.spitT > 0) { ctx.fillStyle = `rgba(110,170,20,${Math.min(0.35, G.spitT * 0.35)})`; ctx.fillRect(0, 0, W, VH); }
   // sikte
   ctx.fillStyle = 'rgba(255,255,255,0.55)'; const cs = Math.max(1, W / 512);
   ctx.fillRect(W / 2 - cs, HALF - cs, cs * 2, cs * 2);
@@ -1003,7 +1007,8 @@ function patrol(e, dt, D) {
   e.facing = Math.atan2(e.dy, e.dx);
 }
 function chase(e, dt, D, dist) {
-  const stopAt = D.melee ? 0.75 : 1.3;
+  // spottaren stannar på avstånd om den ser spelaren, annars går den närmare
+  const stopAt = D.melee ? 0.75 : D.keep && dist > 1.5 && losClear(e.x, e.y, P.x, P.y) ? D.keep : 1.3;
   if (dist < stopAt) { e.moving = false; e.tx = -1; return; }
   if (e.tx < 0) {
     const cx = e.x | 0, cy = e.y | 0, here = M.dist[cy * M.w + cx];
@@ -1041,6 +1046,7 @@ function enemyShoot(e, D) {
     if (dist < (D.reach || 1.3) && Math.random() < 0.75) hurtPlayer(d0 + Math.random() * (d1 - d0), e);
     return;
   }
+  if (D.spit) { spitAt(e, D); return; }
   Snd.play('eshot', volTo(e.x, e.y), panTo(e.x, e.y));
   if (!losClear(e.x, e.y, P.x, P.y)) return;
   let chance = Math.max(0.12, 1 - dist / 18) * (D.acc || 1);
@@ -1048,6 +1054,26 @@ function enemyShoot(e, D) {
   if (Math.random() > chance) return;
   const dmg = dist < 2 ? 10 + Math.random() * 16 : dist < 5 ? 6 + Math.random() * 12 : 3 + Math.random() * 9;
   hurtPlayer(D.boss ? dmg * 0.7 : dmg, e);
+}
+// ---------- Spottarens galla ----------
+// En långsam klump som flyger rakt mot där spelaren var, och som går att kliva undan.
+let spits = [];
+function spitAt(e, D) {
+  Snd.play('spit', volTo(e.x, e.y), panTo(e.x, e.y));
+  const vx = P.x - e.x, vy = P.y - e.y, l = Math.hypot(vx, vy) || 1, sp = 5.5;
+  spits.push({ x: e.x + vx / l * 0.5, y: e.y + vy / l * 0.5, vx: vx / l * sp, vy: vy / l * sp, life: 4, dmg: D.dmg, from: e });
+}
+function updateSpits(dt) {
+  for (let i = spits.length - 1; i >= 0; i--) {
+    const s = spits[i]; s.life -= dt;
+    s.x += s.vx * dt; s.y += s.vy * dt;
+    let hit = s.life <= 0 || solidAt(s.x, s.y);
+    if (!hit && Math.hypot(s.x - P.x, s.y - P.y) < 0.4) {
+      hit = true; hurtPlayer(s.dmg[0] + Math.random() * (s.dmg[1] - s.dmg[0]), s); G.spitT = 1;
+    }
+    if (hit) { if (s.life > 0) Snd.play('splat', volTo(s.x, s.y), panTo(s.x, s.y)); spits.splice(i, 1); }
+  }
+  if (G.spitT > 0) G.spitT = Math.max(0, G.spitT - dt);
 }
 function updateEnemy(e, dt) {
   const D = ED(e);
@@ -1119,6 +1145,7 @@ function frame(ts) {
       updateDoors(dt); updatePushwalls(dt);
       flowT -= dt; if (flowT <= 0) { updateFlow(); flowT = 0.2; }
       for (const e of enemies) updateEnemy(e, dt);
+      updateSpits(dt);
       renderWorld(); drawSnow(dt); drawWeapon(); drawOverlays();
       if (G.showMap) drawAutomap();
       drawHUD();
