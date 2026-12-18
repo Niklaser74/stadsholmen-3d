@@ -103,11 +103,110 @@ const LEVELS = [
     ],
   },
   {
+    // Stockholm C: perrongerna. Handbyggd. Sex perronger norr om stationshallen, med parkerade tåg (8)
+    // emellan. Nattåget står vid perrong 4, och dörren (9) är banans utgång. Klockan tickar (depart).
+    name: 'Stockholm C', title: 'Uppdrag 4', w: 36, h: 30, fill: 'P',
+    brief: 'Centralen är kaos. Nordstjärnans sista nattåg norrut står inne vid perrong 4 och avgår om två och en halv minut, med eller utan dig. Grinden till perrong 4 är låst; röda kortet har tågvärden, som flydde ut på perrong 6 längst österut. Hämta det och hinn ombord.',
+    tall: 2, inTall: 2, outFloor: 'flags', inFloor: 'marble', inCeil: 'vault', snow: true, par: 120,
+    fog: [16, 20, 34], fogD: 0.05, ambOut: [74, 80, 104], ambIn: [84, 78, 70],
+    depart: 150, departName: 'Nattåget', departMsg: 'Nattåget gick utan dig.',
+    ops: [
+      ['r', 1, 22, 34, 28, ','],
+      // perronger och tåg emellan; nattåget på spåret öster om perrong 4
+      ['r', 2, 1, 4, 20, '.'], ['r', 8, 1, 10, 20, '.'], ['r', 14, 1, 16, 20, '.'], ['r', 20, 1, 22, 20, '.'], ['r', 26, 1, 28, 20, '.'], ['r', 32, 1, 34, 20, '.'],
+      ['r', 5, 2, 7, 20, '8'], ['r', 11, 2, 13, 20, '8'], ['r', 17, 2, 19, 20, '8'], ['r', 23, 2, 25, 20, '8'], ['r', 29, 2, 31, 20, '8'],
+      ['s', 23, 5, '9'],
+      ['s', 3, 21, 'D'], ['s', 9, 21, 'D'], ['s', 15, 21, 'D'], ['s', 21, 21, '1'], ['s', 27, 21, 'D'], ['s', 33, 21, 'D'],
+      // hallen
+      ['s', 2, 25, '>'],
+      ['s', 8, 25, 'P'], ['s', 14, 25, 'P'], ['s', 20, 25, 'P'], ['s', 26, 25, 'P'],
+      ['s', 5, 24, 'I'], ['s', 11, 27, 'I'], ['s', 17, 24, 'I'], ['s', 23, 27, 'I'], ['s', 29, 24, 'I'],
+      ['s', 6, 26, 'H'], ['s', 12, 23, 'H'], ['s', 18, 26, 'H'], ['s', 24, 23, 'H'], ['s', 30, 26, 'H'],
+      ['s', 32, 27, 'K'], ['s', 34, 27, 'K'],
+      ['s', 10, 23, 'g'], ['s', 16, 27, 'h'], ['s', 25, 23, 'o'], ['s', 31, 26, 'm'],
+      ['s', 12, 27, 'c'], ['s', 33, 26, 'f'], ['s', 28, 27, 'w'],
+      // perrongerna
+      ['s', 4, 5, 'L'], ['s', 2, 14, 'L'], ['s', 10, 5, 'L'], ['s', 8, 14, 'L'], ['s', 16, 5, 'L'], ['s', 14, 14, 'L'],
+      ['s', 22, 9, 'L'], ['s', 20, 16, 'L'], ['s', 28, 5, 'L'], ['s', 26, 14, 'L'], ['s', 34, 5, 'L'], ['s', 32, 14, 'L'],
+      ['s', 3, 8, 'g'], ['s', 2, 3, 'c'], ['s', 9, 10, 'm'], ['s', 10, 3, 'f'],
+      ['s', 15, 6, 'g'], ['s', 16, 14, 'o'], ['s', 14, 2, 'x'],
+      ['s', 21, 12, 'g'], ['s', 22, 6, 'm'], ['s', 20, 3, 'z'],
+      ['s', 27, 9, 'h'], ['s', 28, 2, 'c'],
+      ['s', 33, 12, 'g'], ['s', 34, 8, 'o'], ['s', 33, 2, '3'], ['s', 32, 17, 'z'], ['s', 34, 2, 'e'],
+    ],
+  },
+  {
+    // Gävle C: staden väster om Centralplan är genererad av tools/osm-to-level.js ur OpenStreetMap-data
+    // (© OpenStreetMap-bidragsgivare, ODbL):
+    //   node tools/osm-to-level.js --center 60.6758,17.1490 --cell 4 --size 36x48 --storeys 3 --min-house 16 --wood 0.2 --seed 1 --cache tools/osm/gavle.json
+    // OSM-data hämtad 2026-12-18. Stationshallen, perrongerna och spåren (x 35-57) är handbyggda; i verkligheten
+    // går spåren snett från nordväst till sydost, här rakt i nord-syd. Generatorns utgång (22,6) är vägg.
+    name: 'Gävle C', title: 'Uppdrag 5', w: 58, h: 48, fill: 'B',
+    brief: 'Nattåget kom inte längre än till Gävle. En snöstorm har lagt sig över stan, och smittan var redan här. På spår 2 väntar ett regionaltåg mot Hofors och Falun med motorn igång, men grinden över spår 1 är låst. Röda nyckelkortet har bevakningen i kvarteren väster om Centralplan. Hämta det och ta dig ombord.',
+    tall: 3, outFloor: 'cobbleSnow', inFloor: 'planks', inCeil: 'beams', snow: true, storm: true, par: 300,
+    fog: [56, 62, 78], fogD: 0.11, ambOut: [78, 84, 110], ambIn: [62, 56, 50],
+    ops: [
+      ['r', 21, 0, 24, 0, 'R'], ['r', 21, 1, 34, 4, '.'], ['s', 20, 4, '.'], ['s', 2, 5, 'b'], ['r', 3, 5, 6, 6, ','], ['r', 16, 5, 28, 5, 'R'],
+      ['r', 29, 5, 34, 21, '.'], ['r', 16, 6, 16, 11, 'R'], ['r', 17, 6, 21, 9, ','], ['s', 22, 6, 'R'], ['r', 23, 6, 27, 9, ','], ['r', 28, 6, 28, 10, 'R'],
+      ['s', 3, 7, ','], ['s', 22, 7, 'R'], ['r', 11, 8, 12, 23, '.'], ['r', 13, 8, 15, 11, 'R'], ['s', 22, 8, '1'], ['r', 6, 9, 9, 16, ','],
+      ['r', 22, 9, 22, 10, 'R'], ['r', 1, 10, 3, 19, ','], ['s', 10, 10, 'D'], ['s', 17, 10, 'R'], ['s', 18, 10, 'D'], ['r', 19, 10, 21, 10, 'R'],
+      ['r', 23, 10, 27, 10, 'R'], ['r', 17, 11, 28, 15, '.'], ['r', 13, 12, 16, 21, '.'], ['r', 17, 16, 22, 16, '.'], ['s', 24, 16, 'D'], ['r', 27, 16, 28, 17, '.'],
+      ['s', 6, 17, 'D'], ['r', 17, 17, 20, 17, '.'], ['r', 24, 17, 25, 19, ','], ['r', 5, 18, 10, 23, '.'], ['r', 17, 18, 19, 18, '.'], ['r', 22, 18, 23, 19, ','],
+      ['r', 28, 18, 28, 19, '.'], ['r', 17, 19, 18, 21, '.'], ['r', 21, 19, 21, 21, ','], ['r', 26, 19, 26, 21, ','], ['s', 1, 20, 'D'], ['r', 1, 21, 4, 28, '.'],
+      ['r', 19, 21, 19, 39, '.'], ['s', 20, 21, 'D'], ['r', 23, 21, 24, 21, 'R'], ['r', 27, 21, 27, 25, ','], ['r', 18, 22, 18, 36, '.'], ['r', 23, 22, 24, 23, '.'],
+      ['r', 30, 22, 34, 23, '.'], ['r', 14, 23, 16, 29, ','], ['r', 20, 23, 22, 39, '.'], ['s', 25, 23, '.'], ['r', 28, 23, 28, 25, ','], ['r', 5, 24, 6, 37, '.'],
+      ['s', 17, 24, 'D'], ['r', 31, 24, 34, 25, '.'], ['s', 7, 25, 'D'], ['r', 8, 25, 11, 30, ','], ['r', 24, 25, 24, 32, ','], ['r', 29, 25, 29, 26, ','],
+      ['r', 32, 26, 34, 26, '.'], ['r', 30, 27, 30, 29, ','], ['r', 33, 27, 34, 28, '.'], ['r', 25, 28, 25, 30, ','], ['r', 31, 28, 31, 33, ','], ['s', 3, 29, 'D'],
+      ['r', 27, 29, 27, 31, 'R'], ['r', 34, 29, 34, 30, '.'], ['r', 1, 30, 3, 37, ','], ['s', 23, 30, 'D'], ['r', 28, 30, 28, 31, 'R'], ['r', 32, 30, 32, 32, ','],
+      ['r', 8, 31, 8, 33, ','], ['r', 13, 31, 17, 34, 'R'], ['s', 29, 31, 'R'], ['s', 7, 32, 'D'], ['r', 10, 32, 12, 35, 'R'], ['s', 33, 32, ','],
+      ['r', 28, 33, 30, 33, ','], ['s', 33, 33, 'D'], ['s', 4, 34, 'D'], ['r', 23, 34, 26, 40, '.'], ['r', 28, 34, 29, 34, ','], ['r', 33, 34, 34, 36, '.'],
+      ['r', 7, 35, 9, 37, '.'], ['r', 13, 35, 16, 35, 'R'], ['r', 17, 35, 17, 36, '.'], ['r', 31, 35, 32, 36, '.'], ['r', 10, 36, 16, 36, '.'], ['r', 27, 36, 27, 42, '.'],
+      ['r', 29, 36, 30, 46, '.'], ['r', 10, 37, 13, 46, '.'], ['s', 17, 37, 'D'], ['r', 28, 37, 28, 44, '.'], ['r', 5, 38, 7, 38, 'R'], ['s', 8, 38, 'D'],
+      ['r', 9, 38, 9, 45, 'R'], ['r', 15, 38, 17, 41, ','], ['r', 32, 38, 34, 43, ','], ['r', 5, 39, 5, 45, 'R'], ['r', 6, 39, 8, 44, ','], ['r', 21, 40, 22, 42, '.'],
+      ['s', 23, 41, '.'], ['s', 3, 42, 'D'], ['r', 25, 42, 25, 46, ','], ['s', 31, 42, 'D'], ['r', 1, 43, 3, 46, ','], ['r', 14, 43, 16, 45, '.'],
+      ['s', 22, 43, 'D'], ['r', 24, 43, 24, 46, ','], ['r', 17, 44, 18, 44, '.'], ['r', 22, 44, 23, 46, ','], ['r', 26, 44, 26, 46, ','], ['r', 6, 45, 8, 45, 'R'],
+      ['s', 18, 45, 'D'], ['r', 20, 45, 21, 46, ','], ['r', 31, 45, 34, 46, '.'], ['r', 5, 46, 9, 46, '.'], ['r', 14, 46, 15, 46, '.'], ['r', 18, 46, 19, 46, ','],
+      ['s', 27, 46, ','], ['s', 23, 1, 'T'], ['s', 28, 1, 'L'], ['s', 22, 4, 'T'], ['s', 24, 4, 'T'], ['s', 34, 4, 'L'],
+      ['s', 3, 6, 'j'], ['s', 5, 6, 'k'], ['s', 17, 6, 'H'], ['s', 19, 6, 'g'], ['s', 25, 6, 'o'], ['s', 33, 6, 'h'],
+      ['s', 3, 7, 'c'], ['s', 21, 7, 'm'], ['s', 24, 7, 'x'], ['s', 11, 8, 'L'], ['s', 19, 8, 'c'], ['s', 25, 8, 'H'],
+      ['s', 6, 9, 'g'], ['s', 24, 9, 'o'], ['s', 26, 9, 'e'], ['s', 30, 9, 'L'], ['s', 3, 10, '3'], ['s', 3, 11, 'H'],
+      ['s', 8, 11, 'H'], ['s', 8, 12, 'm'], ['s', 15, 12, 'T'], ['s', 2, 13, 'c'], ['s', 23, 13, 'L'], ['s', 7, 14, 'g'],
+      ['s', 15, 14, 'L'], ['s', 34, 14, 'n'], ['s', 2, 15, 'm'], ['s', 9, 15, 'f'], ['s', 33, 15, 'L'], ['s', 3, 17, 'g'],
+      ['s', 33, 17, 'F'], ['s', 2, 18, 'm'], ['s', 22, 18, 'g'], ['s', 25, 18, 'c'], ['s', 28, 18, 'U'], ['s', 11, 19, 'L'],
+      ['s', 28, 19, 'Q'], ['s', 34, 19, 'T'], ['s', 3, 22, 'U'], ['s', 6, 22, 'h'], ['s', 18, 22, 'L'], ['s', 1, 23, 'L'],
+      ['s', 14, 23, 'H'], ['s', 28, 23, 'e'], ['s', 32, 23, 'L'], ['s', 28, 24, 'g'], ['s', 11, 25, 'H'], ['s', 27, 25, 'H'],
+      ['s', 9, 26, 'm'], ['s', 14, 26, 'g'], ['s', 15, 27, 'c'], ['s', 16, 27, 'e'], ['s', 22, 27, 'L'], ['s', 24, 27, 'u'],
+      ['s', 5, 28, 'L'], ['s', 11, 28, 'c'], ['s', 22, 28, 'h'], ['s', 24, 28, 'H'], ['s', 25, 28, 'g'], ['s', 9, 29, 'g'],
+      ['s', 16, 29, 'g'], ['s', 25, 29, 'x'], ['s', 30, 29, 'm'], ['s', 1, 31, 'g'], ['s', 32, 31, 'H'], ['s', 1, 33, 'H'],
+      ['s', 2, 33, 'g'], ['s', 19, 33, 'U'], ['s', 24, 34, 'L'], ['s', 34, 34, '.'], ['s', 2, 35, 'u'], ['s', 7, 35, 'L'],
+      ['s', 21, 35, 'c'], ['s', 32, 35, 'L'], ['s', 13, 36, 'h'], ['s', 2, 37, 'f'], ['s', 12, 37, 'T'], ['s', 34, 38, 'm'],
+      ['s', 16, 39, 'H'], ['s', 32, 39, 'H'], ['s', 11, 40, 'L'], ['s', 15, 40, 'm'], ['s', 17, 40, 'c'], ['s', 27, 40, 'L'],
+      ['s', 6, 42, 'e'], ['s', 7, 42, 'H'], ['s', 8, 42, 'g'], ['s', 34, 42, 'm'], ['s', 7, 43, 'f'], ['s', 13, 43, 'h'],
+      ['s', 34, 43, 'f'], ['s', 1, 44, 'f'], ['s', 6, 44, 'w'], ['s', 7, 44, 'g'], ['s', 16, 44, 'L'], ['s', 25, 44, 'g'],
+      ['s', 26, 44, 'f'], ['s', 10, 45, 'T'], ['s', 24, 45, 'g'], ['s', 31, 45, 'L'], ['s', 21, 46, 'H'],
+      // --- handbyggt: stationshallen mot Centralplan, spår 1 och 2 med perronger ---
+      ['r', 35, 6, 41, 22, 'P'], ['r', 36, 7, 40, 21, ','],
+      ['s', 35, 10, 'D'], ['s', 35, 16, 'D'], ['s', 41, 9, 'D'], ['s', 41, 19, 'D'],
+      ['s', 38, 10, 'H'], ['s', 38, 18, 'H'], ['s', 37, 13, 'I'], ['s', 39, 15, 'I'],
+      ['s', 38, 8, 'g'], ['s', 39, 20, 'm'], ['s', 40, 12, 'x'], ['s', 36, 20, 'c'],
+      ['r', 42, 2, 44, 45, '.'], ['r', 48, 2, 50, 45, '.'],
+      // spår 1: nattåget från Stockholm, i två delar med en plankorsning och en låst grind emellan
+      ['r', 45, 2, 47, 23, '8'], ['r', 45, 25, 47, 45, '8'], ['r', 45, 24, 47, 24, '.'], ['s', 45, 24, '1'],
+      // spår 2: regionaltåget, dörren (9) är banans utgång
+      ['r', 51, 3, 53, 44, '8'], ['s', 51, 10, '9'],
+      ['s', 43, 3, 'v'],
+      ['s', 42, 6, 'L'], ['s', 44, 14, 'L'], ['s', 42, 30, 'L'], ['s', 44, 38, 'L'], ['s', 48, 8, 'L'], ['s', 50, 18, 'L'], ['s', 48, 28, 'L'], ['s', 50, 38, 'L'],
+      ['s', 44, 10, 'I'], ['s', 42, 34, 'I'],
+      ['s', 43, 12, 'g'], ['s', 43, 28, 'm'], ['s', 49, 20, 'o'], ['s', 49, 34, 'z'], ['s', 50, 6, 'g'], ['s', 49, 40, 'h'],
+      ['s', 44, 40, 'c'], ['s', 42, 44, 'f'],
+    ],
+  },
+  {
     // Prototyp: regionaltåg i fem vagnar. Handbyggd. Vagnarna är 13 × 4 rutor invändigt.
     // Gavlar (M) mellan vagnarna, sidoväggar med fönster (N). Säten är bänkar (I) längs fönstren.
-    name: 'Regionaltåget', title: 'Uppdrag 4', w: 71, h: 5, fill: 'N',
+    name: 'Regionaltåget', title: 'Uppdrag 6', w: 71, h: 5, fill: 'N',
     inTall: 1.4, // högre tak i vagnarna, så att de inte ser bredare ut än höga
-    brief: 'Du hann med Nordstjärnans sista nattåg norrut, men smittan följde med ombord. Föraren svarar inte. Ta dig framåt genom vagnarna; röda kortet finns i bistron, det blå i resgodsvagnen. Dra i nödbromsen i förarhytten innan tåget rusar förbi Hofors.',
+    brief: 'Du hann med regionaltåget från Gävle, men smittan följde med ombord. Föraren svarar inte. Ta dig framåt genom vagnarna; röda kortet finns i bistron, det blå i resgodsvagnen. Dra i nödbromsen i förarhytten innan tåget rusar förbi Hofors.',
     outFloor: 'cobble', inFloor: 'trainFloor', inCeil: 'trainCeil', snow: false, par: 120,
     fog: [10, 12, 18], fogD: 0.05, ambOut: [80, 80, 80], ambIn: [92, 90, 84],
     // tåget rullar: landskap i fönstren, tunnlar [första, var, längd], och ett stopp när spelaren når x = trigger.
@@ -154,7 +253,7 @@ const LEVELS = [
     // Grundbanan: node tools/osm-to-level.js --cache tools/osm/robertsholm.json --cell 4 --size 48 --ms --min-house 16 --seed 1
     // Hus: Microsoft Global ML Building Footprints (ODbL), förstorade och uppräta. Hälften av villorna slumpas till trähus.
     // --center 60.57102,16.27043 --cell 4 --size 48x48 --seed 1; OSM-data hämtad 2026-12-16
-    name: 'Robertsholm', title: 'Uppdrag 5', w: 48, h: 48, fill: 'B',
+    name: 'Robertsholm', title: 'Uppdrag 7', w: 48, h: 48, fill: 'B',
     brief: 'Hofors station är övergiven. I villaområdet i Robertsholm finns ett förråd med förnödenheter och en nödsändare. Röda kortet öppnar förrådet i söder, där det blå kortet till gården i sydväst ligger. Slå på nödsändaren där.',
     tall: 2, outFloor: 'cobbleSnow', inFloor: 'planks', inCeil: 'beams', snow: true, par: 240,
     fog: [14,18,34], fogD: 0.075, ambOut: [70,78,112], ambIn: [62,56,50],
@@ -226,7 +325,7 @@ const LEVELS = [
     // Dubbeldäckaren: tre vagnar i två våningar och en förarhytt. Motorn ritar ett plan, så
     // övervåningarna ligger för sig (rad 5-7) ovanför undervåningarna (rad 1-3). Trappor (A) i
     // vagnarnas ändar flyttar spelaren mellan våningarna; zombierna stannar på sin våning.
-    name: 'Dubbeldäckaren', title: 'Uppdrag 6', w: 63, h: 9, fill: 'N',
+    name: 'Dubbeldäckaren', title: 'Uppdrag 8', w: 63, h: 9, fill: 'N',
     inTall: 1.15, // dubbeldäckarens våningar är låga
     brief: 'Nödsändaren nådde fram. Nordstjärnans dubbeldäckare från Falun hämtade de överlevande i Hofors, men någon ombord var smittad, och nu sprider det sig genom vagnarna. Trapporna till övervåningen finns i vagnarnas ändar. Röda kortet finns på övervåningen i mittvagnen, det blå på undervåningen i den främre. Ta dig till förarhytten och få tåget fram till Falun.',
     outFloor: 'cobble', inFloor: 'trainFloor', inCeil: 'trainCeil', snow: false, par: 150,
@@ -277,7 +376,7 @@ const LEVELS = [
     // Grundbanan: node tools/osm-to-level.js --center 60.60775,15.63045 --cell 4 --size 48 --storeys 3 --min-house 16 --wood 0.25 --seed 1 --cache tools/osm/falun.json
     // OSM-data hämtad 2026-12-18. Stora Torget är den öppna ytan i mitten, rådhuset ligger väster om torget,
     // Kristine kyrka öster om det och Stadshotellet norr om det. Handjusteringar sist i ops.
-    name: 'Falun', title: 'Uppdrag 7', w: 48, h: 48, fill: 'B',
+    name: 'Falun', title: 'Uppdrag 9', w: 48, h: 48, fill: 'B',
     brief: 'Tåget kom fram, men lägret vid Stora Torget föll under natten när smittan tog sig förbi vakterna. Räddningstjänstens ledningscentral ligger i kvarteret sydväst om torget, och därifrån startas varningssirenerna. Röda kortet till centralen fanns hos lägrets ledning i Kristine kyrka, öster om torget. Hämta det och starta sirenerna, så att de överlevande i stan vet att de ska söka skydd.',
     tall: 3, outFloor: 'cobbleSnow', inFloor: 'planks', inCeil: 'beams', snow: true, par: 280,
     rooms: [[29, 22, 39, 26, 'churchFloor', 'churchCeil']],
@@ -343,7 +442,7 @@ const LEVELS = [
     // Falu gruva, byggd för hand. Övre nivån (rad 1-13): laven i tegel, en ort till en stor kammare och
     // maskinrummet med röda kortet. Nedre nivån (rad 16-28): vattenorten bakom röda dörren med blå kortet,
     // och skyddsrummet bakom blå dörren. En stege (t) leder mellan nivåerna.
-    name: 'Falu gruva', title: 'Uppdrag 8', w: 45, h: 30, fill: 'S',
+    name: 'Falu gruva', title: 'Uppdrag 10', w: 45, h: 30, fill: 'S',
     brief: 'Sirenerna fick de överlevande att söka sig till Falu gruva, där räddningstjänsten har ett skyddsrum djupt nere i berget. Men smittade har redan tagit sig ner i de gamla orterna. Röda kortet finns i maskinrummet på den övre nivån, det blå i vattenorten längst ner. Ta dig ner genom gruvan och öppna skyddsrummets port.',
     outFloor: 'mineFloor', inFloor: 'mineFloor', inCeil: 'mineCeil', snow: false, par: 200,
     fog: [6, 5, 4], fogD: 0.1, ambOut: [56, 50, 44], ambIn: [56, 50, 44],
@@ -381,7 +480,7 @@ const LEVELS = [
   {
     // Nattåget: två sovvagnar, restaurangvagn, resgodsvagn och lok. Handbyggd. Sovvagnarna har en
     // korridor längs norra sidan (rad 1) och kupéer på 2 × 2 rutor söder om den, med en dörr var.
-    name: 'Nattåget', title: 'Uppdrag 9', w: 74, h: 6, fill: 'N',
+    name: 'Nattåget', title: 'Uppdrag 11', w: 74, h: 6, fill: 'N',
     inTall: 1.4,
     brief: 'Efter ett dygn i skyddsrummet kom beskedet över nödradion: längre norrut håller städerna stånd. Nordstjärnans nattåg från Falun tar de överlevande mot Östersund, men någon i sovvagnarna bar på smittan, och vid midnatt bröt den ut. Röda kortet till restaurangvagnen har konduktören i den främre sovvagnen, det blå ligger i restaurangvagnens kök. Ta dig fram till loket, där de friska har samlats, och koppla loss vagnarna bakom er.',
     outFloor: 'cobble', inFloor: 'trainFloor', inCeil: 'trainCeil', snow: false, par: 170,
@@ -447,7 +546,7 @@ function buildGrid(L) {
   for (let y = 0; y < L.h; y++) { if (!isWallChar(g[y][0])) g[y][0] = L.fill; if (!isWallChar(g[y][L.w - 1])) g[y][L.w - 1] = L.fill; }
   return g;
 }
-const WALL_CHARS = { '#': 1, R: 2, Y: 3, P: 4, C: 5, G: 6, B: 7, X: 8, V: 9, E: 10, N: 11, M: 12, S: 13 };
+const WALL_CHARS = { '#': 1, R: 2, Y: 3, P: 4, C: 5, G: 6, B: 7, X: 8, V: 9, E: 10, N: 11, M: 12, S: 13, '8': 14, '9': 15 };
 const PUSH_CHARS = { a: 1, r: 2, y: 3, p: 4, b: 7, q: 6 };
 function isWallChar(ch) { return ch in WALL_CHARS || ch in PUSH_CHARS; }
 

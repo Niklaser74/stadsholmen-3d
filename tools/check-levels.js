@@ -12,7 +12,7 @@ function checkLevel(L, log = console.log, quiet = false) {
   let start = null; const exits = []; const keys = {}; const blockers = new Set('LWTOFKJIU56');
   g.forEach((r, y) => r.forEach((c, x) => {
     if ('^>v<'.includes(c)) start = [x, y];
-    if (c === 'X') exits.push([x, y]);
+    if (c === 'X' || c === '9') exits.push([x, y]); // 9 = tågdörren på perrongerna
     if (c === '3' || c === '4') keys[c] = [x, y];
     if ((c === 'D' || c === '1' || c === '2')) {
       const wl = (xx, yy) => (g[yy][xx] in WALL_CHARS) || (g[yy][xx] in PUSH_CHARS);
@@ -59,8 +59,8 @@ function checkLevel(L, log = console.log, quiet = false) {
     }
   }));
   if (!exitOk) { log('  FEL: utgången nås inte'); bad++; }
-  // utgångsspaken får inte nås från utomhus
-  exits.forEach(([x, y]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { if (g[y + dy][x + dx] === '.') { log('  FEL: spaken nås från gatan'); bad++; } }));
+  // utgångsspaken får inte nås från utomhus (tågdörren 9 på perrongerna ska däremot göra det)
+  exits.filter(([x, y]) => g[y][x] === 'X').forEach(([x, y]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => { if (g[y + dy][x + dx] === '.') { log('  FEL: spaken nås från gatan'); bad++; } }));
   // allt som inte nås (utöver lönnrum) listas
   const unreachable = [];
   g.forEach((r, y) => r.forEach((c, x) => { if (!(c in WALL_CHARS) && !(c in PUSH_CHARS) && !blockers.has(c) && !reached.has(x + ',' + y)) unreachable.push(`${x},${y}:${c}`); }));

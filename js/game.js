@@ -148,7 +148,8 @@ function loadLevel(i) {
     const idx = y * w + x; if (!M.wall[idx]) continue;
     for (const [ddx, ddy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + ddx, ny = y + ddy; if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-      const ni = ny * w + nx; if (!M.wall[ni] && !M.inn[ni]) M.tall[idx] = 1;
+      // tåg (14, 15) är lika höga som en dörr även utomhus
+      const ni = ny * w + nx; if (!M.wall[ni] && !M.inn[ni] && M.wall[idx] < 14) M.tall[idx] = 1;
     }
   }
   // fiendernas startriktning: längsta fria sträcka
@@ -444,7 +445,7 @@ function shade(c, mr, mg, mb, ft, fr, fg, fb) {
 }
 
 function renderFloors(px, py, dx, dy, plx, ply) {
-  const L = M.L, fT = Tex.floors[L.outFloor], iT = Tex.floors[L.inFloor], cT = Tex.floors[L.inCeil], sky = Tex.sky;
+  const L = M.L, fT = Tex.floors[L.outFloor], iT = Tex.floors[L.inFloor], cT = Tex.floors[L.inCeil], sky = L.storm ? Tex.stormSky : Tex.sky;
   const fr = L.fog[0], fg = L.fog[1], fb = L.fog[2];
   const w = M.w, h = M.h, inn = M.inn, lmW = M.lmW, lmH = M.lmH, LR = M.lmR, LG = M.lmG, LB = M.lmB, room = M.room, roomTex = M.roomTex;
   const fl = (G.flash * 90) | 0;
@@ -690,7 +691,7 @@ function renderSprites(px, py, dx, dy, plx, ply) {
 
 // tak på höjden IT (ögat sitter på 0,5): raden r ligger på avståndet (IT - 0,5) * VH / (HALF - r)
 function renderHighCeiling(px, py, rdx0, rdy0, rdx1, rdy1, IT) {
-  const L = M.L, cT = Tex.floors[L.inCeil], sky = Tex.sky, fr = L.fog[0], fg = L.fog[1], fb = L.fog[2];
+  const L = M.L, cT = Tex.floors[L.inCeil], sky = L.storm ? Tex.stormSky : Tex.sky, fr = L.fog[0], fg = L.fog[1], fb = L.fog[2];
   const w = M.w, h = M.h, inn = M.inn, lmW = M.lmW, lmH = M.lmH, LR = M.lmR, LG = M.lmG, LB = M.lmB, fl = (G.flash * 90) | 0;
   for (let r = 0; r < (HALF | 0); r++) {
     const rowDist = (IT - 0.5) * VH / (HALF - r - 0.5);
@@ -735,14 +736,18 @@ function drawSnow(dt) {
   const indoor = M.inn[(P.y | 0) * M.w + (P.x | 0)];
   let da = P.a - lastSnowA; lastSnowA = P.a; if (da > Math.PI) da -= TAU; if (da < -Math.PI) da += TAU;
   ctx.fillStyle = '#e8eef8';
+  // snöstorm (L.storm): vinden kommer från ett fast håll i världen, så snön far åt olika håll beroende på hur man vänder sig
+  const storm = M.L.storm, wind = storm ? Math.sin(P.a - 0.6) * 0.45 : 0, fall = storm ? 0.22 : 0.08;
   for (const s of snow) {
-    s.y += dt * 0.08 * s.z; s.x += dt * 0.012 * Math.sin(G.t * 0.7 + s.ph) - da * 0.75 * s.z;
+    s.y += dt * fall * s.z; s.x += dt * 0.012 * Math.sin(G.t * 0.7 + s.ph) + dt * wind * s.z - da * 0.75 * s.z;
     if (s.y > 1) { s.y -= 1; s.x = Math.random(); }
     s.x = ((s.x % 1) + 1) % 1;
     if (indoor) continue;
     ctx.globalAlpha = 0.25 + 0.55 * s.z;
     const r = Math.max(1, s.z * W / 400);
-    ctx.fillRect(s.x * W, s.y * VH, r, r);
+    if (!storm) { ctx.fillRect(s.x * W, s.y * VH, r, r); continue; }
+    const sl = Math.max(r, Math.abs(wind) * r * 5);
+    for (let k = 0; k < 3; k++) ctx.fillRect(((s.x + k * 0.37) % 1) * W, ((s.y + k * 0.53) % 1) * VH, sl, r);
   }
   ctx.globalAlpha = 1;
 }
@@ -831,6 +836,12 @@ function drawOverlays() {
   if (G.stairT > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, G.stairT * 2.6)})`; ctx.fillRect(0, 0, W, VH); }
   // galla i ansiktet: grönt skimmer som klingar av
   if (G.spitT > 0) { ctx.fillStyle = `rgba(110,170,20,${Math.min(0.35, G.spitT * 0.35)})`; ctx.fillRect(0, 0, W, VH); }
+  // nedräkning till avgång (L.depart sekunder)
+  if (M.L.depart && G.mode === 'play') {
+    const left = Math.max(0, M.L.depart - stats.time), m = (left / 60) | 0, sec = (left % 60) | 0;
+    const warn = left < 20 && (G.t % 0.5) < 0.25;
+    textCenter(`${M.L.departName || 'Tåget'} avgår om ${m}:${String(sec).padStart(2, '0')}`, 46, 15, warn ? '#ff7060' : '#ffe8a0', 800);
+  }
   // sikte
   ctx.fillStyle = 'rgba(255,255,255,0.55)'; const cs = Math.max(1, W / 512);
   ctx.fillRect(W / 2 - cs, HALF - cs, cs * 2, cs * 2);
@@ -859,7 +870,7 @@ function drawAutomap() {
   const cell = Math.floor(Math.min((W - 40) / M.w, (VH - 40) / M.h));
   const ox = (W - cell * M.w) / 2, oy = (VH - cell * M.h) / 2;
   ctx.fillStyle = 'rgba(4,8,14,0.82)'; ctx.fillRect(0, 0, W, VH);
-  const cols = ['', '#c48a3e', '#98402e', '#d6b054', '#d6c6a8', '#cab084', '#b49668', '#84402e', '#30c060', '#80281f', '#cea856', '#9aa4aa', '#6a747a', '#6a5a4a'];
+  const cols = ['', '#c48a3e', '#98402e', '#d6b054', '#d6c6a8', '#cab084', '#b49668', '#84402e', '#30c060', '#80281f', '#cea856', '#9aa4aa', '#6a747a', '#6a5a4a', '#3c4a5c', '#30c060'];
   for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) {
     const i = y * M.w + x; if (!M.seen[i]) continue;
     if (M.wall[i]) ctx.fillStyle = cols[M.wall[i]] || '#888888';
@@ -1125,7 +1136,7 @@ function useAction() {
   const i = ty * M.w + tx;
   const di = M.door[i];
   if (di >= 0) { openDoor(doors[di], true); return; }
-  if (M.wall[i] === 8) { levelComplete(); return; }
+  if (M.wall[i] === 8 || M.wall[i] === 15) { levelComplete(); return; }
   if (M.push[i]) { const pw = pws.find(p => p.x === tx && p.y === ty && p.state === 0); if (pw) pushWall(pw, ddx, ddy); return; }
   if (M.wall[i]) Snd.play('click', 0.4);
 }
@@ -1383,6 +1394,7 @@ function frame(ts) {
       flowT -= dt; if (flowT <= 0) { updateFlow(); flowT = 0.2; }
       for (const e of enemies) updateEnemy(e, dt);
       updateSpits(dt); updateRide(dt);
+      if (M.L.depart && stats.time > M.L.depart && G.mode === 'play') { message(M.L.departMsg || 'Tåget gick utan dig.'); G.msgT = 3; playerDies(null); }
       renderWorld(); drawSnow(dt); drawWeapon(); drawOverlays();
       if (G.showMap) drawAutomap();
       drawHUD();
@@ -1451,7 +1463,7 @@ let savedCache;  // undefined = inte läst än; menyn frågar varje bildruta
 function saveCheckpoint() {
   savedCache = undefined;
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 1, level: G.level, diff: G.diff, score: G.score, lives: G.lives, nextLife: G.nextLife,
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ v: 2, level: G.level, diff: G.diff, score: G.score, lives: G.lives, nextLife: G.nextLife,
       health: P.health, ammo: P.ammo, weapons: P.weapons, cur: P.cur, best: P.best }));
   } catch (e) { /* privat läge eller full lagring: spelet fungerar utan sparning */ }
 }
@@ -1459,7 +1471,9 @@ function loadCheckpoint() {
   if (savedCache !== undefined) return savedCache;
   try {
     const d = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-    savedCache = d && d.v === 1 && Number.isInteger(d.level) && d.level >= 0 && d.level < LEVELS.length ? d : null;
+    // version 1 hade inte Stockholm C och Gävle C (bana 4 och 5): flytta senare banor två steg
+    if (d && d.v === 1 && Number.isInteger(d.level)) { if (d.level >= 3) d.level += 2; d.v = 2; }
+    savedCache = d && d.v === 2 && Number.isInteger(d.level) && d.level >= 0 && d.level < LEVELS.length ? d : null;
   } catch (e) { savedCache = null; }
   return savedCache;
 }
@@ -1599,7 +1613,7 @@ function drawMenu() {
   if (G.mode === 'about') {
     textCenter('OM SPELET', 70, 24, '#ffe8c8', 900);
     let y = wrapText('Stadsholmen 3D är ett fristående spel i stil med 90-talets korridorskjutare. Grafik, banor, ljud och musik är gjorda från grunden och genereras i webbläsaren.', 110, 13, 480);
-    y = wrapText('En smitta bryter ut i Stockholm en snöig decembernatt. Du är polis i Gamla stan när de första smittade går till anfall. Ta dig genom staden och ombord på nattåget norrut, vidare till Robertsholm utanför Hofors, där det ska finnas en nödsändare, och därifrån med räddningståget till Falun, där lägret vid Stora Torget har fallit, ner i Falu gruva och till sist med nattåget mot Östersund. Smittan, tågbolaget Nordstjärnan och händelserna är påhittade.', y + 14, 13, 480);
+    y = wrapText('En smitta bryter ut i Stockholm en snöig decembernatt. Du är polis i Gamla stan när de första smittade går till anfall. Ta dig genom staden och ombord på nattåget norrut, genom Gävle i snöstorm, vidare till Robertsholm utanför Hofors, där det ska finnas en nödsändare, och därifrån med räddningståget till Falun, där lägret vid Stora Torget har fallit, ner i Falu gruva och till sist med nattåget mot Östersund. Smittan, tågbolaget Nordstjärnan och händelserna är påhittade.', y + 14, 13, 480);
     y = wrapText('Banorna Robertsholm och Falun bygger på kartdata från OpenStreetMap (© OpenStreetMap-bidragsgivare, openstreetmap.org/copyright), Robertsholm även på husdata från Microsoft Global ML Building Footprints, båda under ODbL.', y + 14, 12, 480, '#9fb0c8');
     wrapText(IS_TOUCH ? 'Tryck för att gå tillbaka.' : 'Tryck Enter eller Esc för att gå tillbaka.', y + 22, 12, 480, '#7f8ea4');
   }

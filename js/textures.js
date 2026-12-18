@@ -274,6 +274,31 @@ const Tex = (() => {
       u[(y << 7) + x] = ((u[(y << 7) + x] & 0xffffff) | 0xfd000000) >>> 0;
     }
   }
+  // Tåget sett från perrongen: mörk vagnkorg, upplysta fönster (alfa 254 lyser i mörkret), ljus rand.
+  function trainOutTex(seed, door) {
+    const c = mkCanvas(TEX, TEX), g = c.getContext('2d'), r = makeRng(seed);
+    g.fillStyle = '#2c3440'; g.fillRect(0, 0, TEX, TEX);
+    grain(c, seed, 6, 10, false);
+    g.fillStyle = '#1c222a'; g.fillRect(0, 0, TEX, 8); g.fillRect(0, 116, TEX, 12);     // tak och boggi
+    g.fillStyle = '#d8dce0'; g.fillRect(0, 92, TEX, 4);                                   // rand
+    g.fillStyle = '#c8a040'; g.fillRect(0, 97, TEX, 2);
+    const lit = [];
+    if (door) {
+      g.fillStyle = '#3c4652'; g.fillRect(28, 14, 72, 102);
+      g.fillStyle = '#1c222a'; g.fillRect(63, 14, 2, 102);
+      g.fillStyle = '#f0d890'; g.fillRect(36, 24, 22, 36); g.fillRect(70, 24, 22, 36); lit.push([36, 24, 58, 60], [70, 24, 92, 60]);
+      g.fillStyle = '#40e070'; g.fillRect(104, 60, 8, 8); lit.push([104, 60, 112, 68]);      // knappen lyser grönt
+    } else {
+      for (const wx of [6, 68]) {
+        const warm = r() > 0.3;
+        g.fillStyle = warm ? '#f0d890' : '#b8d0e8'; g.fillRect(wx, 26, 54, 40); lit.push([wx, 26, wx + 54, 66]);
+        g.fillStyle = 'rgba(0,0,0,0.25)'; for (let k = 0; k < 3; k++) g.fillRect(wx + 6 + k * 18, 50, 10, 16);  // stolsryggar
+      }
+    }
+    const u = toU32(c);
+    for (const [x0, y0, x1, y1] of lit) for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) u[(y << 7) + x] = ((u[(y << 7) + x] & 0xffffff) | 0xfe000000) >>> 0;
+    return u;
+  }
   // Ytterdörr i tågets sida. Stängd: dörrblad med fönster. Öppen: hela öppningen visar perrongen.
   function trainDoorTex(seed, open) {
     const c = mkCanvas(TEX, TEX), g = c.getContext('2d');
@@ -592,6 +617,14 @@ const Tex = (() => {
   }
 
   // ---------- Himmel ----------
+  // Himlen i snöstorm: ingen horisont, bara snömoln som ljusnar nedåt och drivande slöjor.
+  function stormSky() {
+    const c = mkCanvas(SKYW, SKYH), g = c.getContext('2d'), r = makeRng(77);
+    const gr = g.createLinearGradient(0, 0, 0, SKYH); gr.addColorStop(0, '#1e2230'); gr.addColorStop(0.7, '#3a404e'); gr.addColorStop(1, '#4a5162');
+    g.fillStyle = gr; g.fillRect(0, 0, SKYW, SKYH);
+    for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(200,210,230,${0.03 + r() * 0.05})`; g.fillRect(r() * SKYW, r() * SKYH, 60 + r() * 220, 2 + r() * 6); }
+    const d = g.getImageData(0, 0, SKYW, SKYH); return new Uint32Array(d.data.buffer);
+  }
   function sky() {
     const c = mkCanvas(SKYW, SKYH), g = c.getContext('2d'); const r = makeRng(1234);
     const gr = g.createLinearGradient(0, 0, 0, SKYH);
@@ -665,6 +698,10 @@ const Tex = (() => {
     const tw = [trainWallTex(111, true), trainWallTex(112, false)], te = [trainEndTex(121), trainEndTex(122)];
     T.interior[11] = tw; T.interior[12] = te;
     T.trainDoor = [trainDoorTex(113, false), trainDoorTex(114, true)];
+    // 14 '8' tåg sett utifrån, 15 '9' tågets ytterdörr utifrån (banans utgång på perrongerna)
+    const to = [trainOutTex(141, false), trainOutTex(142, false)], td = trainOutTex(143, true);
+    T.interior[14] = to; T.facade[14] = { ground: to, mid: to, top: to };
+    T.interior[15] = [td, td]; T.facade[15] = { ground: [td, td], mid: [td, td], top: [td, td] };
     T.facade[11] = { ground: tw, mid: tw, top: tw }; T.facade[12] = { ground: te, mid: te, top: te };
     // 13 'S' berg i Falu gruva (vanlig vägg och timrad stötta växlar)
     const rock = [rockTex(131, false), rockTex(132, true)];
@@ -675,7 +712,7 @@ const Tex = (() => {
       cobble: cobbleTex(81, false), cobbleSnow: cobbleTex(82, true), planks: plankTex(83), flags: flagTex(84), marble: marbleTex(85),
       beams: beamCeil(86), trainFloor: trainFloorTex(89), trainCeil: trainCeilTex(90), vault: brickTex(87, [92, 46, 36], [60, 56, 52], false), palaceCeil: palaceCeil(88), mineFloor: mineFloorTex(91), mineCeil: mineCeilTex(92), churchFloor: churchFloorTex(93), churchCeil: churchCeilTex(94),
     };
-    T.sky = sky();
+    T.sky = sky(); T.stormSky = stormSky();
   };
   return T;
 })();
