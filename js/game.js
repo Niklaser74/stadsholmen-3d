@@ -115,10 +115,12 @@ function loadLevel(i) {
     }
   }
   // trappor mellan våningar (dubbeldäckare): rutan man går in i -> rutan man hamnar på och riktningen
-  M.stairs = new Map();
+  M.stairs = new Map(); M.stairLinks = [];
   for (const [ax, ay, aox, aoy, aAng, bx, by, box, boy, bAng, aName, bName] of L.stairs || []) {
     M.stairs.set(ay * w + ax, [box + 0.5, boy + 0.5, bAng, bName || 'Övervåningen']);
     M.stairs.set(by * w + bx, [aox + 0.5, aoy + 0.5, aAng, aName || 'Undervåningen']);
+    // för fiendernas vägkarta: från trappan a kommer man till bo, från b till ao
+    M.stairLinks.push([ay * w + ax, boy * w + box], [by * w + bx, aoy * w + aox]);
   }
   // golvtyp (inne/ute) för rutor med föremål: närmaste kända golv vinner
   const q = [];
@@ -940,7 +942,16 @@ function updateFlow() {
     if (cx < w - 1 && dist[c + 1] > nd && enemyPassable(cx + 1, cy)) { dist[c + 1] = nd; q[qt++] = c + 1; }
     if (cy > 0 && dist[c - w] > nd && enemyPassable(cx, cy - 1)) { dist[c - w] = nd; q[qt++] = c - w; }
     if (cy < M.h - 1 && dist[c + w] > nd && enemyPassable(cx, cy + 1)) { dist[c + w] = nd; q[qt++] = c + w; }
+    // trappor: den som går in i trapprutan kommer ut på andra våningen
+    for (const [from, to] of M.stairLinks) if (to === c && dist[from] > nd) { dist[from] = nd; q[qt++] = from; }
   }
+}
+// En jagande fiende som kliver in i en trappa kommer ut på andra våningen, om spelaren inte står precis där.
+function enemyStairs(e) {
+  const st = M.stairs.get((e.y | 0) * M.w + (e.x | 0)); if (!st) return;
+  if (Math.hypot(st[0] - P.x, st[1] - P.y) < 0.9) return;
+  e.x = st[0]; e.y = st[1]; e.tx = -1; e.facing = st[2];
+  Snd.play('stairs', volTo(e.x, e.y) * 0.7, panTo(e.x, e.y));
 }
 function moveToward(e, tx, ty, sp, dt) {
   const vx = tx - e.x, vy = ty - e.y, l = Math.hypot(vx, vy), step = sp * dt;
@@ -982,7 +993,7 @@ function patrol(e, dt, D) {
     for (const [ddx, ddy] of tries) {
       const nx = cx + ddx, ny = cy + ddy; const i = ny * M.w + nx;
       if (M.door[i] >= 0 && !doors[M.door[i]].lock) { e.dx = ddx; e.dy = ddy; e.tx = nx; e.ty = ny; break; }
-      if (enemyPassable(nx, ny)) { e.dx = ddx; e.dy = ddy; e.tx = nx; e.ty = ny; break; }
+      if (enemyPassable(nx, ny) && !M.stairs.has(i)) { e.dx = ddx; e.dy = ddy; e.tx = nx; e.ty = ny; break; }
     }
     if (e.tx < 0) { e.moving = false; return; }
   }
@@ -1076,6 +1087,7 @@ function updateEnemy(e, dt) {
     e.cool = 0.25;
   }
   chase(e, dt, D, dist);
+  if (M.stairLinks.length) enemyStairs(e);
 }
 
 // ---------- Banans slut ----------
