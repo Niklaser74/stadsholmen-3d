@@ -238,6 +238,20 @@ const Spr = (() => {
       box(18, 76, 46); box(64, 82, 40); box(36, 36, 40);
       shadeOverlay(g, 0.15);
     },
+    A: g => { // trappa mellan våningarna i en dubbeldäckare: trappsteg, ledstång och skylt
+      for (let i = 0; i < 6; i++) {
+        const y = 118 - i * 15, x0 = 28 + i * 2, x1 = 100 - i * 2;
+        g.fillStyle = '#3a3c40'; g.fillRect(x0, y - 15, x1 - x0, 15);
+        g.fillStyle = '#6a6e74'; g.fillRect(x0, y - 15, x1 - x0, 3);
+        g.fillStyle = '#d8b030'; g.fillRect(x0, y - 15, x1 - x0, 1.5);
+      }
+      limb(g, 22, 120, 34, 28, 3, '#9aa0a8'); limb(g, 106, 120, 94, 28, 3, '#9aa0a8');
+      rrect(g, 46, 6, 36, 20, 3, '#1c5a8a');
+      g.strokeStyle = '#f0f0f0'; g.lineWidth = 2.5; g.beginPath();
+      g.moveTo(52, 22); g.lineTo(58, 22); g.lineTo(58, 17); g.lineTo(64, 17); g.lineTo(64, 12); g.lineTo(70, 12); g.lineTo(70, 9); g.stroke();
+      g.beginPath(); g.moveTo(72, 22); g.lineTo(76, 14); g.lineTo(80, 22); g.stroke();
+      shadeOverlay(g, 0.12);
+    },
     Q: g => { // flygblad och fläck
       ell(g, 64, 118, 34, 7, 'rgba(40,10,8,0.75)');
       const r = makeRng(9);

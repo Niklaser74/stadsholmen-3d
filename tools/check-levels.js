@@ -21,8 +21,12 @@ function checkLevel(L, log = console.log, quiet = false) {
     }
   }));
   if (!start) { log('  FEL: ingen start'); return bad + 1; }
-  // BFS med nycklar: plocka nycklar när de nås
-  const have = new Set();
+  // BFS med nycklar: plocka nycklar när de nås. Trappor (L.stairs) leder till rutan på andra våningen.
+  const have = new Set(), stairTo = new Map();
+  for (const [ax, ay, aox, aoy, , bx, by, box, boy] of L.stairs || []) {
+    stairTo.set(ax + ',' + ay, [box, boy]); stairTo.set(bx + ',' + by, [aox, aoy]);
+    for (const [x, y] of [[ax, ay], [bx, by], [aox, aoy], [box, boy]]) if (!g[y] || g[y][x] in WALL_CHARS || blockers.has(g[y][x])) { log(`  FEL: trappan ${ax},${ay} <-> ${bx},${by} står på eller leder till en vägg (${x},${y})`); bad++; }
+  }
   let reached;
   for (let pass = 0; pass < 4; pass++) {
     reached = new Set([start.join(',')]); const q = [start];
@@ -36,6 +40,8 @@ function checkLevel(L, log = console.log, quiet = false) {
         if (c === '2' && !have.has('4')) continue;
         reached.add(k); q.push([nx, ny]);
         if (c === '3' || c === '4') have.add(c);
+        const to = stairTo.get(k);
+        if (to && !reached.has(to.join(','))) { reached.add(to.join(',')); q.push(to); }
       }
     }
   }

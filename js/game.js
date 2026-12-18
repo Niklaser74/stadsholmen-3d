@@ -51,7 +51,7 @@ const EDEF = {
 const URLQ = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new Map();
 const ED = e => EDEF[e.t];
 const ENEMY_CHARS = { g: ['g', 'stand'], h: ['g', 'patrol'], m: ['m', 'stand'], n: ['m', 'patrol'], d: ['d', 'patrol'], o: ['o', 'stand'], Z: ['Z', 'stand'] };
-const STATIC_CHARS = 'LHWTOFKJIUQ', BLOCKERS = 'LWTOFKJIU';
+const STATIC_CHARS = 'LHWTOFKJIUQA', BLOCKERS = 'LWTOFKJIU';
 const PICKUP_CHARS = 'fxcwkeulsj34';
 const EVIDENCE = { e: [100, 'Konservburk'], u: [500, 'Ficklampa'], l: [1000, 'Nödradio'], s: [5000, 'Karta över säkra platser'] };
 const WEP = [
@@ -113,6 +113,12 @@ function loadLevel(i) {
       things.push({ kind: 'pickup', ch, x: x + 0.5, y: y + 0.5, taken: false });
       if (ch in EVIDENCE) stats.evT++;
     }
+  }
+  // trappor mellan våningar (dubbeldäckare): rutan man går in i -> rutan man hamnar på och riktningen
+  M.stairs = new Map();
+  for (const [ax, ay, aox, aoy, aAng, bx, by, box, boy, bAng, aName, bName] of L.stairs || []) {
+    M.stairs.set(ay * w + ax, [box + 0.5, boy + 0.5, bAng, bName || 'Övervåningen']);
+    M.stairs.set(by * w + bx, [aox + 0.5, aoy + 0.5, aAng, aName || 'Undervåningen']);
   }
   // golvtyp (inne/ute) för rutor med föremål: närmaste kända golv vinner
   const q = [];
@@ -574,6 +580,8 @@ function drawHUD() {
   ctx.restore();
 }
 function drawOverlays() {
+  // kort mörkläggning när man tar en trappa
+  if (G.stairT > 0) { ctx.fillStyle = `rgba(0,0,0,${Math.min(1, G.stairT * 2.6)})`; ctx.fillRect(0, 0, W, VH); }
   // sikte
   ctx.fillStyle = 'rgba(255,255,255,0.55)'; const cs = Math.max(1, W / 512);
   ctx.fillRect(W / 2 - cs, HALF - cs, cs * 2, cs * 2);
@@ -745,6 +753,8 @@ function updatePlayer(dt) {
     const ny = P.y + my * sp; if (!solidR(P.x, ny, 0.28) && !enemyBlocks(P.x, ny)) P.y = ny;
     const moved = Math.hypot(P.x - ox, P.y - oy) / dt;
     P.moving = Math.min(1, moved / 3.1); P.bob += moved * dt * 2.6;
+    const st = M.stairs.get((P.y | 0) * M.w + (P.x | 0));
+    if (st) { P.x = st[0]; P.y = st[1]; P.a = st[2]; G.stairT = 0.45; Snd.play('stairs'); message(st[3]); flowT = 0; }
   } else P.moving = Math.max(0, P.moving - dt * 4);
   // vapen
   P.atkT += dt;
@@ -1079,6 +1089,7 @@ function frame(ts) {
   const dt = Math.min(0.05, (ts - lastTS) / 1000 || 0.016); lastTS = ts;
   G.t += dt; G.modeT += dt;
   G.flash = Math.max(0, G.flash - dt * 9);
+  if (G.stairT > 0) G.stairT -= dt;
   G.msgT = Math.max(0, G.msgT - dt);
   switch (G.mode) {
     case 'play':
@@ -1260,7 +1271,7 @@ function drawMenu() {
   if (G.mode === 'about') {
     textCenter('OM SPELET', 70, 24, '#ffe8c8', 900);
     let y = wrapText('Stadsholmen 3D är ett fristående spel i stil med 90-talets korridorskjutare. Grafik, banor, ljud och musik är gjorda från grunden och genereras i webbläsaren.', 110, 13, 480);
-    y = wrapText('En smitta bryter ut i Stockholm en snöig decembernatt. Du är polis i Gamla stan när de första smittade går till anfall. Ta dig genom staden och ombord på nattåget norrut, vidare till Robertsholm utanför Hofors, där det ska finnas en nödsändare. Smittan, tågbolaget Nordstjärnan och händelserna är påhittade.', y + 14, 13, 480);
+    y = wrapText('En smitta bryter ut i Stockholm en snöig decembernatt. Du är polis i Gamla stan när de första smittade går till anfall. Ta dig genom staden och ombord på nattåget norrut, vidare till Robertsholm utanför Hofors, där det ska finnas en nödsändare, och därifrån med räddningståget till Falun. Smittan, tågbolaget Nordstjärnan och händelserna är påhittade.', y + 14, 13, 480);
     y = wrapText('Banan Robertsholm bygger på kartdata från OpenStreetMap (© OpenStreetMap-bidragsgivare, openstreetmap.org/copyright) och husdata från Microsoft Global ML Building Footprints, båda under ODbL.', y + 14, 12, 480, '#9fb0c8');
     wrapText(IS_TOUCH ? 'Tryck för att gå tillbaka.' : 'Tryck Enter eller Esc för att gå tillbaka.', y + 22, 12, 480, '#7f8ea4');
   }
@@ -1281,8 +1292,8 @@ function drawMenu() {
   }
   if (G.mode === 'victory') {
     ctx.fillStyle = 'rgba(4,8,16,0.85)'; ctx.fillRect(0, 0, W, H);
-    textCenter('NÖDSÄNDAREN GÅR UT', 120, 32, '#ffe8c8', 900);
-    const y = wrapText('Nödsändaren i Robertsholm hörs över hela Gästrikland. I gryningen kommer svaret: ett räddningståg är på väg från Gävle, och de överlevande i Hofors samlas vid stationen. Smittan är inte över, men ni är inte ensamma längre. Det har slutat snöa.', 165, 14, 470);
+    textCenter('FRAMME I FALUN', 120, 32, '#ffe8c8', 900);
+    const y = wrapText('Dubbeldäckaren rullar in i Falun när det ljusnar. Stationen är avspärrad, men vakterna vid grinden är friska, och bakom dem lyser det i fönstren. De överlevande från Hofors kliver av en efter en. Smittan är inte över, men här finns folk som håller emot. Det har slutat snöa.', 165, 14, 470);
     textCenter(`Slutpoäng: ${G.score}`, y + 30, 22, '#ffd060', 800);
     if (G.modeT > 1.5 && G.modeT % 1 < 0.7) textCenter(OK_TXT, y + 75, 14, '#fff', 600);
   }

@@ -54,6 +54,7 @@ const Snd = (() => {
       case 'ammo': tone(t, 'square', 600, 600, 0.04, 0.12 * v); tone(t + 0.05, 'square', 900, 900, 0.05, 0.12 * v); break;
       case 'health': tone(t, 'sine', 520, 780, 0.16, 0.3 * v); tone(t + 0.08, 'sine', 780, 1040, 0.16, 0.2 * v); break;
       case 'treasure': [660, 880, 1100, 1320].forEach((f, i) => tone(t + i * 0.06, 'triangle', f, f, 0.12, 0.25 * v)); break;
+      case 'stairs': for (let i = 0; i < 4; i++) { noise(t + i * 0.09, 0.07, 'lowpass', 320, 120, 1, 0.35 * v, pan); tone(t + i * 0.09, 'sine', 90, 60, 0.07, 0.12 * v, pan); } break;
       case 'key': tone(t, 'triangle', 1200, 1200, 0.15, 0.3 * v); tone(t + 0.1, 'triangle', 1600, 1600, 0.25, 0.3 * v); break;
       case 'weapon': [220, 330, 440].forEach(f => tone(t, 'sawtooth', f, f, 0.35, 0.08 * v)); tone(t + 0.15, 'square', 880, 880, 0.2, 0.08 * v); break;
       case 'life': [523, 659, 784, 1046, 1318].forEach((f, i) => tone(t + i * 0.07, 'triangle', f, f, 0.2, 0.25 * v)); break;

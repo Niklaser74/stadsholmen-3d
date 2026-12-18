@@ -217,6 +217,53 @@ const LEVELS = [
       ['s', 4, 44, '2'],
     ],
   },
+  {
+    // Dubbeldäckaren: tre vagnar i två våningar och en förarhytt. Motorn ritar ett plan, så
+    // övervåningarna ligger för sig (rad 5-7) ovanför undervåningarna (rad 1-3). Trappor (A) i
+    // vagnarnas ändar flyttar spelaren mellan våningarna; zombierna stannar på sin våning.
+    name: 'Dubbeldäckaren', title: 'Uppdrag 6', w: 63, h: 9, fill: 'N',
+    inTall: 1.15, // dubbeldäckarens våningar är låga
+    brief: 'Nödsändaren nådde fram. Nordstjärnans dubbeldäckare från Falun hämtade de överlevande i Hofors, men någon ombord var smittad, och nu sprider det sig genom vagnarna. Trapporna till övervåningen finns i vagnarnas ändar. Röda kortet finns på övervåningen i mittvagnen, det blå på undervåningen i den främre. Ta dig till förarhytten och få tåget fram till Falun.',
+    outFloor: 'cobble', inFloor: 'trainFloor', inCeil: 'trainCeil', snow: false, par: 150,
+    fog: [10, 12, 18], fogD: 0.06, ambOut: [80, 80, 80], ambIn: [88, 86, 82],
+    // [in x, y, ut x, y, riktning] för undervåningen, sedan samma för övervåningen
+    stairs: [
+      [2, 1, 2, 2, 0, 4, 6, 5, 6, 0], [17, 1, 17, 2, 0, 15, 6, 14, 6, Math.PI],
+      [21, 1, 21, 2, 0, 23, 6, 24, 6, 0], [36, 1, 36, 2, 0, 34, 6, 33, 6, Math.PI],
+      [40, 1, 40, 2, 0, 42, 6, 43, 6, 0], [55, 1, 55, 2, 0, 53, 6, 52, 6, Math.PI],
+    ],
+    ops: [
+      // undervåningar och vestibuler (rad 1-3), övervåningar (rad 5-7)
+      ['r', 1, 1, 61, 3, ','],
+      ['r', 4, 5, 15, 7, ','], ['r', 23, 5, 34, 7, ','], ['r', 42, 5, 53, 7, ','],
+      // mellanväggar vestibul/våning med dörr, gavlar med dörrar mellan vagnarna
+      ['r', 3, 1, 3, 3, 'M'], ['r', 16, 1, 16, 3, 'M'], ['r', 22, 1, 22, 3, 'M'], ['r', 35, 1, 35, 3, 'M'], ['r', 41, 1, 41, 3, 'M'], ['r', 54, 1, 54, 3, 'M'],
+      ['r', 19, 1, 19, 3, 'M'], ['r', 38, 1, 38, 3, 'M'], ['r', 57, 1, 57, 3, 'M'],
+      ['s', 3, 2, 'D'], ['s', 16, 2, 'D'], ['s', 22, 2, 'D'], ['s', 35, 2, 'D'], ['s', 41, 2, 'D'], ['s', 54, 2, 'D'],
+      ['s', 19, 2, 'D'], ['s', 38, 2, '1'], ['s', 57, 2, '2'],
+      // trappor
+      ['s', 2, 1, 'A'], ['s', 17, 1, 'A'], ['s', 21, 1, 'A'], ['s', 36, 1, 'A'], ['s', 40, 1, 'A'], ['s', 55, 1, 'A'],
+      ['s', 4, 6, 'A'], ['s', 15, 6, 'A'], ['s', 23, 6, 'A'], ['s', 34, 6, 'A'], ['s', 42, 6, 'A'], ['s', 53, 6, 'A'],
+      // säten längs väggarna och lampor
+      ['s', 6, 1, 'I'], ['s', 6, 3, 'I'], ['s', 8, 1, 'I'], ['s', 8, 3, 'I'], ['s', 10, 1, 'I'], ['s', 10, 3, 'I'], ['s', 12, 1, 'I'], ['s', 12, 3, 'I'], ['s', 14, 1, 'I'], ['s', 14, 3, 'I'], ['s', 6, 5, 'I'], ['s', 6, 7, 'I'], ['s', 8, 5, 'I'], ['s', 8, 7, 'I'], ['s', 10, 5, 'I'], ['s', 10, 7, 'I'], ['s', 12, 5, 'I'], ['s', 12, 7, 'I'], ['s', 14, 5, 'I'], ['s', 14, 7, 'I'],
+      ['s', 24, 1, 'I'], ['s', 24, 3, 'I'], ['s', 26, 1, 'I'], ['s', 26, 3, 'I'], ['s', 28, 1, 'I'], ['s', 28, 3, 'I'], ['s', 30, 1, 'I'], ['s', 30, 3, 'I'], ['s', 32, 1, 'I'], ['s', 32, 3, 'I'], ['s', 24, 5, 'I'], ['s', 24, 7, 'I'], ['s', 26, 5, 'I'], ['s', 26, 7, 'I'], ['s', 28, 5, 'I'], ['s', 28, 7, 'I'], ['s', 30, 5, 'I'], ['s', 30, 7, 'I'], ['s', 32, 5, 'I'], ['s', 32, 7, 'I'],
+      ['s', 44, 1, 'I'], ['s', 44, 3, 'I'], ['s', 46, 1, 'I'], ['s', 46, 3, 'I'], ['s', 48, 1, 'I'], ['s', 48, 3, 'I'], ['s', 50, 1, 'I'], ['s', 50, 3, 'I'], ['s', 52, 1, 'I'], ['s', 52, 3, 'I'], ['s', 44, 5, 'I'], ['s', 44, 7, 'I'], ['s', 46, 5, 'I'], ['s', 46, 7, 'I'], ['s', 48, 5, 'I'], ['s', 48, 7, 'I'], ['s', 50, 5, 'I'], ['s', 50, 7, 'I'], ['s', 52, 5, 'I'], ['s', 52, 7, 'I'],
+      ['s', 8, 2, 'H'], ['s', 27, 2, 'H'], ['s', 48, 2, 'H'], ['s', 2, 3, 'H'], ['s', 18, 3, 'H'], ['s', 21, 3, 'H'], ['s', 37, 2, 'H'], ['s', 40, 3, 'H'], ['s', 56, 2, 'H'], ['s', 60, 2, 'H'], ['s', 8, 6, 'H'], ['s', 28, 6, 'H'], ['s', 48, 6, 'H'],
+      // vagn 1: start i bakre vestibulen
+      ['s', 1, 2, '>'],
+      ['s', 9, 2, 'g'], ['s', 13, 3, 'g'], ['s', 5, 1, 'c'],
+      ['s', 10, 6, 'o'], ['s', 13, 5, 'g'], ['s', 7, 7, 'f'], ['s', 11, 5, 'e'],
+      // vagn 2: röda kortet på övervåningen
+      ['s', 28, 2, 'm'], ['s', 31, 1, 'g'], ['s', 25, 3, 'c'], ['s', 33, 3, 'x'],
+      ['s', 27, 6, 'g'], ['s', 31, 5, 'o'], ['s', 32, 6, 'm'], ['s', 29, 7, '3'], ['s', 25, 5, 'u'],
+      ['s', 37, 3, 'g'],
+      // vagn 3: blå kortet på undervåningen
+      ['s', 46, 2, 'm'], ['s', 50, 2, 'o'], ['s', 45, 1, 'g'], ['s', 51, 3, '4'], ['s', 49, 1, 'c'],
+      ['s', 46, 6, 'g'], ['s', 49, 7, 'g'], ['s', 47, 5, 'm'], ['s', 51, 5, 'l'], ['s', 45, 7, 'f'], ['s', 47, 7, 'c'],
+      // förarhytten
+      ['s', 60, 1, 'm'], ['s', 60, 3, 'g'], ['s', 59, 3, 'x'], ['s', 62, 2, 'X'],
+    ],
+  },
 ];
 
 function buildGrid(L) {
