@@ -326,6 +326,45 @@ const LEVELS = [
       ['s', 8, 36, ','], ['s', 33, 25, '3'],
     ],
   },
+  {
+    // Falu gruva, byggd för hand. Övre nivån (rad 1-13): laven i tegel, en ort till en stor kammare och
+    // maskinrummet med röda kortet. Nedre nivån (rad 16-28): vattenorten bakom röda dörren med blå kortet,
+    // och skyddsrummet bakom blå dörren. En stege (t) leder mellan nivåerna.
+    name: 'Falu gruva', title: 'Uppdrag 8', w: 45, h: 30, fill: 'S',
+    brief: 'Sirenerna fick de överlevande att söka sig till Falu gruva, där räddningstjänsten har ett skyddsrum djupt nere i berget. Men smittade har redan tagit sig ner i de gamla orterna. Röda kortet finns i maskinrummet på den övre nivån, det blå i vattenorten längst ner. Ta dig ner genom gruvan och öppna skyddsrummets port.',
+    outFloor: 'mineFloor', inFloor: 'mineFloor', inCeil: 'mineCeil', snow: false, par: 200,
+    fog: [6, 5, 4], fogD: 0.1, ambOut: [56, 50, 44], ambIn: [56, 50, 44],
+    stairs: [[24, 12, 24, 11, -Math.PI / 2, 24, 17, 24, 18, Math.PI / 2, 'Övre nivån', 'Nedre nivån']],
+    ops: [
+      // ---- övre nivån ----
+      // laven: tegelhuset ovanför schaktet, start
+      ['r', 1, 1, 10, 7, 'B'], ['r', 2, 2, 9, 6, ','], ['s', 10, 4, 'D'],
+      ['s', 3, 4, '>'], ['s', 5, 3, 'H'], ['s', 8, 5, 'H'], ['s', 9, 2, 'U'], ['s', 2, 6, 'c'], ['s', 7, 2, 'f'],
+      // orten österut till den stora kammaren
+      ['r', 11, 4, 22, 5, ','], ['s', 16, 4, 'H'], ['s', 19, 5, 'g'],
+      ['r', 23, 2, 32, 10, ','], ['r', 26, 5, 27, 6, 'S'], ['r', 30, 8, 30, 9, 'S'],
+      ['s', 25, 3, 'g'], ['s', 29, 4, 'o'], ['s', 31, 9, 'g'], ['s', 24, 9, 'm'], ['s', 28, 3, 'H'], ['s', 25, 7, 'H'], ['s', 32, 2, 'U'], ['s', 29, 10, 'c'],
+      // maskinrummet i nordost: röda kortet
+      ['r', 33, 3, 40, 4, ','], ['r', 36, 6, 41, 11, ','], ['s', 38, 5, 'D'],
+      ['s', 40, 10, '3'], ['s', 37, 9, 'm'], ['s', 40, 7, 'g'], ['s', 36, 11, 'U'], ['s', 41, 11, 'U'], ['s', 38, 8, 'H'], ['s', 36, 7, 'x'],
+      // sidoort västerut med ett förråd
+      ['r', 12, 9, 22, 10, ','], ['r', 12, 11, 16, 12, ','], ['s', 18, 9, 'd'], ['s', 13, 12, 'e'], ['s', 15, 12, 'f'], ['s', 12, 11, 'c'], ['s', 14, 10, 'H'],
+      // schaktet ner: stegen
+      ['r', 24, 11, 25, 12, ','], ['s', 24, 12, 't'],
+      // ---- nedre nivån ----
+      ['s', 24, 17, 't'], ['r', 22, 18, 27, 20, ','], ['s', 26, 18, 'H'], ['s', 22, 20, 'c'],
+      // ort söderut till korsningen
+      ['r', 24, 21, 25, 25, ','], ['r', 18, 26, 34, 27, ','], ['s', 25, 23, 'g'], ['s', 30, 26, 'g'], ['s', 27, 27, 'o'], ['s', 33, 27, 'x'], ['s', 34, 26, 'c'], ['s', 21, 27, 'H'], ['s', 31, 27, 'H'],
+      // vattenorten i väster bakom röda dörren: blå kortet
+      ['r', 4, 20, 16, 27, ','], ['r', 7, 22, 8, 23, 'S'], ['r', 12, 24, 13, 25, 'S'], ['s', 17, 26, '1'],
+      ['s', 5, 21, '4'], ['s', 10, 21, 'o'], ['s', 14, 26, 'g'], ['s', 6, 26, 'm'], ['s', 9, 25, 'd'], ['s', 10, 24, 'H'], ['s', 5, 24, 'H'], ['s', 15, 21, 'c'], ['s', 4, 27, 'l'],
+      // ort österut till skyddsrummet bakom blå dörren
+      ['r', 28, 19, 36, 20, ','], ['s', 32, 19, 'H'], ['s', 35, 20, 'g'],
+      ['r', 37, 16, 43, 28, 'B'], ['r', 38, 17, 42, 27, ','], ['s', 37, 19, '2'],
+      ['s', 40, 18, 'H'], ['s', 40, 25, 'H'], ['s', 39, 22, 'm'], ['s', 41, 24, 'g'], ['s', 42, 17, 'o'], ['s', 38, 27, 'f'], ['s', 42, 27, 's'],
+      ['s', 43, 22, 'X'],
+    ],
+  },
 ];
 
 function buildGrid(L) {
@@ -344,7 +383,7 @@ function buildGrid(L) {
   for (let y = 0; y < L.h; y++) { if (!isWallChar(g[y][0])) g[y][0] = L.fill; if (!isWallChar(g[y][L.w - 1])) g[y][L.w - 1] = L.fill; }
   return g;
 }
-const WALL_CHARS = { '#': 1, R: 2, Y: 3, P: 4, C: 5, G: 6, B: 7, X: 8, V: 9, E: 10, N: 11, M: 12 };
+const WALL_CHARS = { '#': 1, R: 2, Y: 3, P: 4, C: 5, G: 6, B: 7, X: 8, V: 9, E: 10, N: 11, M: 12, S: 13 };
 const PUSH_CHARS = { a: 1, r: 2, y: 3, p: 4, b: 7, q: 6 };
 function isWallChar(ch) { return ch in WALL_CHARS || ch in PUSH_CHARS; }
 

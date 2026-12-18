@@ -1,6 +1,6 @@
 # Stadsholmen 3D – Sista tåget norrut
 
-Raycaster-FPS i klassisk stil. En smitta bryter ut i Stockholm en snöig decembernatt, och du tar dig som polis från Gamla stan med nattåget norrut till Robertsholm utanför Hofors, och därifrån med räddningståget till Falun. Sju banor: Stortorget, Källarvalven, Slottsbacken, Regionaltåget, Robertsholm, Dubbeldäckaren, där trappor leder mellan vagnarnas två våningar, och Falun, kring Stora Torget. Robertsholm och Falun är byggda ur OpenStreetMap. De smittade går fram och slår; skott lockar fler. `?bana=N` i adressen startar på bana N.
+Raycaster-FPS i klassisk stil. En smitta bryter ut i Stockholm en snöig decembernatt, och du tar dig som polis från Gamla stan med nattåget norrut till Robertsholm utanför Hofors, och därifrån med räddningståget till Falun och ner i Falu gruva. Åtta banor: Stortorget, Källarvalven, Slottsbacken, Regionaltåget, Robertsholm, Dubbeldäckaren, där trappor leder mellan vagnarnas två våningar, Falun, kring Stora Torget, och Falu gruva, med stegar mellan gruvans nivåer. Robertsholm och Falun är byggda ur OpenStreetMap. De smittade går fram och slår; skott lockar fler. `?bana=N` i adressen startar på bana N.
 
 All grafik, musik och ljud genereras procedurellt i webbläsaren. Spelet har inga beroenden och kräver ingen build.
 

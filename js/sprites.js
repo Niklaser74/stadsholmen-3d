@@ -252,6 +252,14 @@ const Spr = (() => {
       g.beginPath(); g.moveTo(72, 22); g.lineTo(76, 14); g.lineTo(80, 22); g.stroke();
       shadeOverlay(g, 0.12);
     },
+    t: g => { // stege i ett schakt i gruvan: mörkt hål, trästege och en gruvlampa
+      ell(g, 64, 118, 40, 8, 'rgba(0,0,0,0.85)');
+      g.fillStyle = '#0c0a08'; g.fillRect(30, 10, 68, 112);
+      limb(g, 44, 126, 50, 6, 6, '#7a5634'); limb(g, 84, 126, 78, 6, 6, '#7a5634');
+      for (let i = 0; i < 9; i++) { const y = 118 - i * 13, k = i / 9; limb(g, 45 + k * 5, y, 83 - k * 5, y, 4, '#8a6640'); }
+      g.fillStyle = '#2a2420'; g.fillRect(96, 30, 4, 10); ell(g, 98, 44, 6, 6, '#ffcf70');
+      shadeOverlay(g, 0.1);
+    },
     Q: g => { // flygblad och fläck
       ell(g, 64, 118, 34, 7, 'rgba(40,10,8,0.75)');
       const r = makeRng(9);
@@ -512,7 +520,7 @@ const Spr = (() => {
       d: dogSet(),
     };
     S.statics = {};
-    for (const k in statics) S.statics[k] = finalizeSprite(sprCanvas(statics[k]), k === 'L' ? [[50, 8, 78, 31, 120]] : k === 'H' ? [[52, 10, 76, 29, 120]] : k === 'T' ? [[20, 10, 108, 100, 200]] : null);
+    for (const k in statics) S.statics[k] = finalizeSprite(sprCanvas(statics[k]), k === 'L' ? [[50, 8, 78, 31, 120]] : k === 'H' ? [[52, 10, 76, 29, 120]] : k === 't' ? [[91, 37, 105, 51, 120]] : k === 'T' ? [[20, 10, 108, 100, 200]] : null);
     S.pickups = {};
     for (const k in pickups) S.pickups[k] = finalizeSprite(sprCanvas(pickups[k]), k === 'l' ? [[72, 114, 82, 117, 60]] : k === 'u' ? [[79, 99, 88, 117, 80]] : null);
     S.weapons = [

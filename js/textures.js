@@ -357,6 +357,47 @@ const Tex = (() => {
     return toU32(c);
   }
 
+  // ---------- Gruvan ----------
+  // berg: grå sten med sprickor, röda ockrastråk (rödfärgens ursprung) och gröna kopparstråk; timber = timrad stötta
+  function rockTex(seed, timber) {
+    const c = mkCanvas(TEX, TEX), g = c.getContext('2d'), r = makeRng(seed), n = makeNoise(seed, 16);
+    const d = g.createImageData(TEX, TEX), p = d.data;
+    for (let y = 0; y < TEX; y++) for (let x = 0; x < TEX; x++) {
+      const v = fbm(n, x / 16, y / 16, 4), i = (y * TEX + x) * 4, k = (v - 0.5) * 90;
+      p[i] = 92 + k; p[i + 1] = 86 + k * 0.95; p[i + 2] = 78 + k * 0.9; p[i + 3] = 255;
+    }
+    g.putImageData(d, 0, 0);
+    const streak = (col, wdt) => { g.strokeStyle = col; g.lineWidth = wdt; g.beginPath(); let x = r() * TEX, y = 0; g.moveTo(x, y);
+      while (y < TEX) { x += (r() - 0.5) * 26; y += 10 + r() * 14; g.lineTo(x, y); } g.stroke(); };
+    streak('rgba(150,46,26,0.55)', 5 + r() * 5); streak('rgba(170,70,30,0.35)', 3);
+    if (r() < 0.7) streak('rgba(60,140,110,0.45)', 2.5);
+    g.strokeStyle = 'rgba(20,16,14,0.6)'; g.lineWidth = 1.2;
+    for (let i = 0; i < 7; i++) { g.beginPath(); let x = r() * TEX, y = r() * TEX; g.moveTo(x, y); for (let k = 0; k < 4; k++) { x += (r() - 0.5) * 34; y += (r() - 0.5) * 34; g.lineTo(x, y); } g.stroke(); }
+    if (timber) {
+      const wood = (x, y, w, h) => { g.fillStyle = '#5a3c22'; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(255,210,150,0.12)'; g.fillRect(x, y, Math.min(w, 3), h); g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(x + w - 4, y, 4, h); };
+      wood(8, 0, 16, TEX); wood(104, 0, 16, TEX); wood(0, 4, TEX, 14);
+      g.fillStyle = 'rgba(0,0,0,0.45)'; g.fillRect(0, 18, TEX, 4);
+    }
+    grain(c, seed + 5, 12, 18, true);
+    return toU32(c);
+  }
+  function mineFloorTex(seed) {
+    const c = mkCanvas(TEX, TEX), g = c.getContext('2d'), r = makeRng(seed);
+    g.fillStyle = '#3a342e'; g.fillRect(0, 0, TEX, TEX);
+    for (let i = 0; i < 260; i++) { const k = (r() - 0.5) * 50, s2 = 2 + r() * 6; g.fillStyle = `rgb(${70 + k},${62 + k},${54 + k})`; g.fillRect(r() * TEX, r() * TEX, s2, s2 * 0.7); }
+    g.fillStyle = 'rgba(120,40,20,0.18)'; g.beginPath(); g.ellipse(r() * TEX, r() * TEX, 30, 14, 0, 0, Math.PI * 2); g.fill();
+    grain(c, seed + 3, 16, 26, true);
+    return toU32(c);
+  }
+  function mineCeilTex(seed) {
+    const c = mkCanvas(TEX, TEX), g = c.getContext('2d'), n = makeNoise(seed, 16);
+    const d = g.createImageData(TEX, TEX), p = d.data;
+    for (let y = 0; y < TEX; y++) for (let x = 0; x < TEX; x++) { const v = fbm(n, x / 12, y / 12, 4), i = (y * TEX + x) * 4, k = (v - 0.5) * 70; p[i] = 58 + k; p[i + 1] = 54 + k; p[i + 2] = 50 + k; p[i + 3] = 255; }
+    g.putImageData(d, 0, 0);
+    grain(c, seed + 1, 10, 14, false);
+    return toU32(c);
+  }
+
   // ---------- Dörrar ----------
   function doorTex(lock) {
     const c = mkCanvas(TEX, TEX), g = c.getContext('2d'); const r = makeRng(77 + lock);
@@ -576,11 +617,14 @@ const Tex = (() => {
     const tw = [trainWallTex(111, true), trainWallTex(112, false)], te = [trainEndTex(121), trainEndTex(122)];
     T.interior[11] = tw; T.interior[12] = te;
     T.facade[11] = { ground: tw, mid: tw, top: tw }; T.facade[12] = { ground: te, mid: te, top: te };
+    // 13 'S' berg i Falu gruva (vanlig vägg och timrad stötta växlar)
+    const rock = [rockTex(131, false), rockTex(132, true)];
+    T.interior[13] = rock; T.facade[13] = { ground: rock, mid: rock, top: rock };
     T.door = [doorTex(0), doorTex(1), doorTex(2)];
     T.jamb = jambTex();
     T.floors = {
       cobble: cobbleTex(81, false), cobbleSnow: cobbleTex(82, true), planks: plankTex(83), flags: flagTex(84), marble: marbleTex(85),
-      beams: beamCeil(86), trainFloor: trainFloorTex(89), trainCeil: trainCeilTex(90), vault: brickTex(87, [92, 46, 36], [60, 56, 52], false), palaceCeil: palaceCeil(88),
+      beams: beamCeil(86), trainFloor: trainFloorTex(89), trainCeil: trainCeilTex(90), vault: brickTex(87, [92, 46, 36], [60, 56, 52], false), palaceCeil: palaceCeil(88), mineFloor: mineFloorTex(91), mineCeil: mineCeilTex(92),
     };
     T.sky = sky();
   };
