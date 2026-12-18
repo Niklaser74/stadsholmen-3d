@@ -87,7 +87,7 @@ function loadLevel(i) {
   M = { L, w, h, wall: new Uint8Array(n), push: new Uint8Array(n), inn: new Uint8Array(n), door: new Int16Array(n).fill(-1),
     block: new Uint8Array(n), tall: new Uint8Array(n), seen: new Uint8Array(n), pwc: new Uint8Array(n), dist: new Int16Array(n) };
   noiseStamp = new Uint32Array(n);
-  doors = []; pws = []; things = []; enemies = []; spits = [];
+  doors = []; pws = []; things = []; enemies = []; spits = []; G.spitT = 0;
   stats = { kills: 0, killsT: 0, secrets: 0, secretsT: 0, ev: 0, evT: 0, time: 0 };
   const known = new Int8Array(n).fill(-1);
   const isW = (x, y) => x < 0 || y < 0 || x >= w || y >= h || isWallChar(g[y][x]);
@@ -625,10 +625,10 @@ function drawAutomap() {
   const cell = Math.floor(Math.min((W - 40) / M.w, (VH - 40) / M.h));
   const ox = (W - cell * M.w) / 2, oy = (VH - cell * M.h) / 2;
   ctx.fillStyle = 'rgba(4,8,14,0.82)'; ctx.fillRect(0, 0, W, VH);
-  const cols = ['', '#c48a3e', '#98402e', '#d6b054', '#d6c6a8', '#cab084', '#b49668', '#84402e', '#30c060', '#80281f', '#cea856', '#9aa4aa', '#6a747a'];
+  const cols = ['', '#c48a3e', '#98402e', '#d6b054', '#d6c6a8', '#cab084', '#b49668', '#84402e', '#30c060', '#80281f', '#cea856', '#9aa4aa', '#6a747a', '#6a5a4a'];
   for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) {
     const i = y * M.w + x; if (!M.seen[i]) continue;
-    if (M.wall[i]) ctx.fillStyle = cols[M.wall[i]];
+    if (M.wall[i]) ctx.fillStyle = cols[M.wall[i]] || '#888888';
     else if (M.door[i] >= 0) { const d = doors[M.door[i]]; ctx.fillStyle = d.lock === 1 ? '#e02a30' : d.lock === 2 ? '#2a70e8' : '#8a5a30'; }
     else ctx.fillStyle = M.inn[i] ? '#2a2a30' : '#1c2a3e';
     ctx.fillRect(ox + x * cell, oy + y * cell, cell - (M.wall[i] ? 0 : 1), cell - (M.wall[i] ? 0 : 1));
@@ -938,14 +938,15 @@ function hurtEnemy(e, dmg) {
 }
 function updateFlow() {
   const w = M.w, n = w * M.h, dist = M.dist; dist.fill(32767);
-  const start = (P.y | 0) * w + (P.x | 0); dist[start] = 0;
+  const start = (P.y | 0) * w + (P.x | 0), st = M.stairs; dist[start] = 0;
   const q = new Int32Array(n); let qh = 0, qt = 0; q[qt++] = start;
   while (qh < qt) {
     const c = q[qh++], cx = c % w, cy = (c / w) | 0, nd = dist[c] + 1;
-    if (cx > 0 && dist[c - 1] > nd && enemyPassable(cx - 1, cy)) { dist[c - 1] = nd; q[qt++] = c - 1; }
-    if (cx < w - 1 && dist[c + 1] > nd && enemyPassable(cx + 1, cy)) { dist[c + 1] = nd; q[qt++] = c + 1; }
-    if (cy > 0 && dist[c - w] > nd && enemyPassable(cx, cy - 1)) { dist[c - w] = nd; q[qt++] = c - w; }
-    if (cy < M.h - 1 && dist[c + w] > nd && enemyPassable(cx, cy + 1)) { dist[c + w] = nd; q[qt++] = c + w; }
+    // trapprutor får avstånd bara via trapplänken nedan, så att ingen kliver in i en trappa för att gå förbi den
+    if (cx > 0 && dist[c - 1] > nd && enemyPassable(cx - 1, cy) && !st.has(c - 1)) { dist[c - 1] = nd; q[qt++] = c - 1; }
+    if (cx < w - 1 && dist[c + 1] > nd && enemyPassable(cx + 1, cy) && !st.has(c + 1)) { dist[c + 1] = nd; q[qt++] = c + 1; }
+    if (cy > 0 && dist[c - w] > nd && enemyPassable(cx, cy - 1) && !st.has(c - w)) { dist[c - w] = nd; q[qt++] = c - w; }
+    if (cy < M.h - 1 && dist[c + w] > nd && enemyPassable(cx, cy + 1) && !st.has(c + w)) { dist[c + w] = nd; q[qt++] = c + w; }
     // trappor: den som går in i trapprutan kommer ut på andra våningen
     for (const [from, to] of M.stairLinks) if (to === c && dist[from] > nd) { dist[from] = nd; q[qt++] = from; }
   }
@@ -954,6 +955,7 @@ function updateFlow() {
 function enemyStairs(e) {
   const st = M.stairs.get((e.y | 0) * M.w + (e.x | 0)); if (!st) return;
   if (Math.hypot(st[0] - P.x, st[1] - P.y) < 0.9) return;
+  for (const o of enemies) if (o !== e && o.state !== 'dead' && o.state !== 'dying' && Math.hypot(o.x - st[0], o.y - st[1]) < 0.6) return; // upptaget: vänta
   e.x = st[0]; e.y = st[1]; e.tx = -1; e.facing = st[2];
   Snd.play('stairs', volTo(e.x, e.y) * 0.7, panTo(e.x, e.y));
 }
@@ -1003,7 +1005,7 @@ function patrol(e, dt, D) {
   }
   if (!stepCell(e, e.tx, e.ty)) { e.moving = false; if (M.door[e.ty * M.w + e.tx] < 0) e.tx = -1; return; }
   if (moveToward(e, e.tx + 0.5, e.ty + 0.5, D.speed * 0.6, dt)) e.tx = -1;
-  else if (e.blockT > 0.6) { e.blockT = 0; e.dx = -e.dx; e.dy = -e.dy; e.tx = (e.x | 0) + e.dx; e.ty = (e.y | 0) + e.dy; if (!enemyPassable(e.tx, e.ty)) e.tx = -1; }
+  else if (e.blockT > 0.6) { e.blockT = 0; e.dx = -e.dx; e.dy = -e.dy; e.tx = (e.x | 0) + e.dx; e.ty = (e.y | 0) + e.dy; if (!enemyPassable(e.tx, e.ty) || M.stairs.has(e.ty * M.w + e.tx)) e.tx = -1; }
   e.facing = Math.atan2(e.dy, e.dx);
 }
 function chase(e, dt, D, dist) {
@@ -1020,8 +1022,9 @@ function chase(e, dt, D, dist) {
       if (v < bestV) { bestV = v; bestI = ny * M.w + nx; }
     }
     if (bestI < 0) {
-      // ingen väg: gå rakt mot spelaren om det går
       e.moving = false;
+      if (M.stairs.has(cy * M.w + cx)) return; // väntar i trappan på att ankomsten blir fri
+      // ingen väg: gå rakt mot spelaren om det går
       const sx = P.x - e.x, sy = P.y - e.y, l = Math.hypot(sx, sy);
       if (l > 0.01) { const nx = e.x + sx / l * D.speed * dt, ny = e.y + sy / l * D.speed * dt; if (!solidR(nx, ny, 0.25)) { e.x = nx; e.y = ny; e.moving = true; } }
       return;
@@ -1034,7 +1037,7 @@ function chase(e, dt, D, dist) {
     // står någon i vägen: väck den och prova en annan grannruta
     e.blockT = 0;
     for (const o of enemies) if (o !== e && (o.state === 'stand' || o.state === 'patrol') && Math.hypot(o.x - e.x, o.y - e.y) < 1) alertEnemy(o);
-    const cx = e.x | 0, cy = e.y | 0, opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => enemyPassable(cx + a, cy + b) && (cx + a !== e.tx || cy + b !== e.ty));
+    const cx = e.x | 0, cy = e.y | 0, opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => enemyPassable(cx + a, cy + b) && !M.stairs.has((cy + b) * M.w + cx + a) && (cx + a !== e.tx || cy + b !== e.ty));
     if (opts.length) { const [a, b] = opts[(Math.random() * opts.length) | 0]; e.tx = cx + a; e.ty = cy + b; } else e.tx = -1;
   }
 }
@@ -1069,7 +1072,7 @@ function updateSpits(dt) {
     s.x += s.vx * dt; s.y += s.vy * dt;
     let hit = s.life <= 0 || solidAt(s.x, s.y);
     if (!hit && Math.hypot(s.x - P.x, s.y - P.y) < 0.4) {
-      hit = true; hurtPlayer(s.dmg[0] + Math.random() * (s.dmg[1] - s.dmg[0]), s); G.spitT = 1;
+      hit = true; hurtPlayer(s.dmg[0] + Math.random() * (s.dmg[1] - s.dmg[0]), s.from || s); if (G.mode === 'play') G.spitT = 1;
     }
     if (hit) { if (s.life > 0) Snd.play('splat', volTo(s.x, s.y), panTo(s.x, s.y)); spits.splice(i, 1); }
   }
@@ -1201,7 +1204,8 @@ function drawDeath() {
 function afterDeath() {
   if (G.lives > 0) {
     G.lives--; G.score = G.levelScore; G.nextLife = G.levelNextLife; resetPlayerForLife(); loadLevel(G.level); G.mode = 'play'; message('Försök igen.');
-  } else { G.mode = 'gameover'; G.modeT = 0; G.hasGame = false; }
+    saveCheckpoint(); // det förlorade livet och vapnen ska inte gå att få tillbaka genom att avsluta och fortsätta
+  } else { G.mode = 'gameover'; G.modeT = 0; G.hasGame = false; clearCheckpoint(); }
 }
 
 // ---------- Sparning ----------
@@ -1223,6 +1227,7 @@ function loadCheckpoint() {
   } catch (e) { savedCache = null; }
   return savedCache;
 }
+if (typeof addEventListener === 'function') addEventListener('storage', e => { if (e.key === SAVE_KEY || e.key === null) savedCache = undefined; });
 function clearCheckpoint() { savedCache = null; try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ingen lagring */ } }
 function continueGame() {
   const d = loadCheckpoint(); if (!d) return;
@@ -1245,7 +1250,7 @@ function startGame() {
   P = newPlayer();
   G.mode = 'briefing'; G.modeT = 0;
   loadLevel(G.level);
-  saveCheckpoint();
+  if (!(startAt >= 1)) saveCheckpoint(); // ?bana=N är ett testläge och skriver inte över den riktiga sparningen
   Snd.startMusic(0);
 }
 function beginLevel() {
