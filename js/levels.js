@@ -199,6 +199,8 @@ const LEVELS = [
       ['s', 44, 10, 'I'], ['s', 42, 34, 'I'],
       ['s', 43, 12, 'g'], ['s', 43, 28, 'm'], ['s', 49, 20, 'o'], ['s', 49, 34, 'z'], ['s', 50, 6, 'g'], ['s', 49, 40, 'h'],
       ['s', 44, 40, 'c'], ['s', 42, 44, 'f'],
+      // generatorns lönnvägg (2,5) och dörren (3,42) leder inte till någon nåbar ruta: stäng dem
+      ['s', 2, 5, 'B'], ['s', 3, 42, 'B'],
     ],
   },
   {

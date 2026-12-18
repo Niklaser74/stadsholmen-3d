@@ -7,7 +7,7 @@ const ctx = canvas.getContext('2d', { alpha: false });
 const QUALITY = [{ name: 'Låg', w: 512 }, { name: 'Medel', w: 768 }, { name: 'Hög', w: 1024 }];
 const FOVP = 0.66, TALL = 3, LMR = 4, TAU = Math.PI * 2;
 let W = 0, VH = 0, HUDH = 0, H = 0, HALF = 0, img = null, buf = null, zbuf = null, colSky = null, clipD = null, clipY = null, occD = null, finS = null, finE = null, linS = null, linE = null;
-let spanS = 0, spanE = 0;
+let spanS = 0, spanE = 0, spanMaxY = 1e9; // spanMaxY: inget ritas under taket på ett tåg man tittar över
 let qIdx = 1;
 // pekskärm: sätts av js/touch.js
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches;
@@ -227,6 +227,8 @@ function makeSign(name) {
   g.font = 'bold 28px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(name.toUpperCase(), 128, 25);
   return new Uint32Array(g.getImageData(0, 0, 256, 48).data.buffer);
 }
+// rälsmullret är en ljudslinga: tysta den när fliken döljs, annars fortsätter den i bakgrunden
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.hidden && R) Snd.hum(0); });
 function setupRide(L) {
   Snd.hum(0);
   const C = L.ride; if (!C) { R = null; return; }
@@ -239,10 +241,16 @@ function setupRide(L) {
     return [x, y, ch, sy, sy > y ? 0 : 1];
   });
 }
-// tunnlar återkommer med jämna mellanrum, men aldrig vid stationen
+// tunnlar återkommer med jämna mellanrum; stationen läggs alltid utanför dem (se updateRide)
 function inTunnel(s) {
-  const T = R.C.tunnel; if (!T || Math.abs(s - R.stS) < 320) return false;
+  const T = R.C.tunnel; if (!T) return false;
   const k = s - T[0]; return k > 0 && (k % T[1]) < T[2];
+}
+// går någon tunnel in i sträckan [a, b]?
+function tunnelBetween(a, b) {
+  const T = R.C.tunnel; if (!T) return false;
+  for (let k = Math.max(0, Math.floor((a - T[0] - T[2]) / T[1])); T[0] + k * T[1] <= b; k++) if (T[0] + k * T[1] + T[2] >= a) return true;
+  return false;
 }
 function updateRide(dt) {
   if (!R) return;
@@ -251,7 +259,10 @@ function updateRide(dt) {
     R.v = Math.min(C.speed, R.v + dt * (R.phase === 'go' ? 1.8 : 6));
     if (R.phase === 'run' && !R.done && P.x >= C.trigger) {
       const dist = R.v * R.v / (2 * 1.7);
-      R.a = R.v * R.v / (2 * dist); R.stS = R.S + dist + C.center; R.phase = 'brake';
+      let stop = R.S + dist;
+      // hela tåget och perrongen (med marginal) ska stå utanför tunnlarna när det har stannat
+      while (tunnelBetween(stop - 60, stop + M.w + 60)) stop += 25;
+      R.a = R.v * R.v / (2 * (stop - R.S)); R.stS = stop + C.center; R.phase = 'brake';
       Snd.play('chime'); message(C.brakeMsg || 'Tåget bromsar in mot ' + C.station + '.'); G.msgT = 4;
     }
     R.S += R.v * dt;
@@ -319,7 +330,8 @@ function rideColumn(hx, hy) {
   c.signU = -1; c.signFrame = c.signPost = false; c.lamp = 0; c.bld = 0;
   if (c.station) {
     const ds = s0 + kx * (d + 2.6) - st;
-    if (Math.abs(ds) < 3) c.signU = Math.min(255, ((ds + 3) / 6 * 256) | 0);
+    // söderut ligger öster till vänster i bild: vänd skylten så att den går att läsa från båda sidor
+    if (Math.abs(ds) < 3) { const u = Math.min(255, ((ds + 3) / 6 * 256) | 0); c.signU = side ? 255 - u : u; }
     c.signFrame = Math.abs(ds) < 3.1; c.signPost = Math.abs(Math.abs(ds) - 2.6) < 0.05;
     if (Math.abs(ds) < 44) { const lp = ((ds % 11) + 11) % 11; c.lamp = lp < 0.08 ? 2 : lp < 0.35 ? 1 : 0; }
     const d2 = s0 + kx * (d + 14) - st;
@@ -494,7 +506,7 @@ function facadeTexFor(wt, story, hw, cell) {
 function wallSpan(x, dist, z0, z1, clip, texMode, wt, cell, u, li, sideMul, indoorAmb) {
   const L = M.L, lh = VH / dist, yb = HALF + lh * 0.5;
   let ys = Math.ceil(yb - lh * z1 - 0.5), ye = Math.ceil(yb - lh * z0 - 0.5);
-  const cs = Math.ceil(clip - 0.5); if (ys < cs) ys = cs; if (ys < 0) ys = 0; if (ye > VH) ye = VH;
+  const cs = Math.ceil(clip - 0.5); if (ys < cs) ys = cs; if (ys < 0) ys = 0; if (ye > VH) ye = VH; if (ye > spanMaxY) ye = spanMaxY;
   if (ys >= ye) { spanS = spanE = 0; spanHX = NaN; return; }
   spanS = ys; spanE = ye;
   const ft = ((1 - Math.exp(-dist * L.fogD)) * 256) | 0;
@@ -549,7 +561,8 @@ function renderWalls(px, py, dx, dy, plx, ply) {
     if (rdy < 0) { stepY = -1; sdy = (py - mapY) * ddy; } else { stepY = 1; sdy = (mapY + 1 - py) * ddy; }
     let indoor = M.inn[startIdx], clip = 0, dist = 0, side = 0, prevIdx = startIdx;
     clipD[x] = 1e9; clipY[x] = 0; occD[x] = 1e9; finS[x] = finE[x] = linS[x] = linE[x] = 0;
-    let hitT = 60, hitDone = false;
+    let hitT = 60, hitDone = false, low = false, lowS = 0, lowE = 0, lowT = 0;
+    spanMaxY = 1e9;
     for (let it = 0; it < 256; it++) {
       if (sdx < sdy) { dist = sdx; sdx += ddx; mapX += stepX; side = 0; } else { dist = sdy; sdy += ddy; mapY += stepY; side = 1; }
       if (mapX < 0 || mapY < 0 || mapX >= w || mapY >= h) { hitT = dist; break; }
@@ -565,8 +578,17 @@ function renderWalls(px, py, dx, dy, plx, ply) {
         const jamb = M.door[prevIdx] >= 0;
         const hw = indoor ? (M.L.inTall || 1) : (M.tall[idx] ? (M.L.tall || TALL) : 1);
         const mode = jamb ? 2 : (indoor ? 3 : 0);
+        // tåg utomhus (14, 15) är bara en ruta höga: det som står bakom ritas ovanför taket
+        if (!indoor && wt >= 14) {
+          if (low) { prevIdx = idx; continue; } // ett tåg längre bort syns aldrig över det närmaste
+          wallSpan(x, dist, 0, hw, clip, mode, wt, idx, u, li, sideMul, indoor);
+          low = true; lowS = spanS; lowE = spanE; lowT = dist;
+          if (spanS <= 0) { hitDone = true; break; }
+          spanMaxY = spanS; prevIdx = idx; continue;
+        }
         if (side === 1 && R) { spanHX = hx; spanHY = hy; }
-        wallSpan(x, dist, 0, hw, clip, mode, wt, idx, u, li, sideMul, indoor); finS[x] = spanS; finE[x] = spanE;
+        wallSpan(x, dist, 0, hw, clip, mode, wt, idx, u, li, sideMul, indoor);
+        if (low) { if (linE[x] === 0) { linS[x] = spanS; linE[x] = spanE; } } else { finS[x] = spanS; finE[x] = spanE; }
         hitDone = true; break;
       }
       const ci = M.inn[idx];
@@ -626,6 +648,8 @@ function renderWalls(px, py, dx, dy, plx, ply) {
       }
       prevIdx = idx;
     }
+    if (low) { finS[x] = lowS; finE[x] = lowE; hitT = lowT; }
+    spanMaxY = 1e9;
     zbuf[x] = hitT;
     void hitDone;
   }
@@ -1614,7 +1638,7 @@ function drawMenu() {
     textCenter('OM SPELET', 70, 24, '#ffe8c8', 900);
     let y = wrapText('Stadsholmen 3D är ett fristående spel i stil med 90-talets korridorskjutare. Grafik, banor, ljud och musik är gjorda från grunden och genereras i webbläsaren.', 110, 13, 480);
     y = wrapText('En smitta bryter ut i Stockholm en snöig decembernatt. Du är polis i Gamla stan när de första smittade går till anfall. Ta dig genom staden och ombord på nattåget norrut, genom Gävle i snöstorm, vidare till Robertsholm utanför Hofors, där det ska finnas en nödsändare, och därifrån med räddningståget till Falun, där lägret vid Stora Torget har fallit, ner i Falu gruva och till sist med nattåget mot Östersund. Smittan, tågbolaget Nordstjärnan och händelserna är påhittade.', y + 14, 13, 480);
-    y = wrapText('Banorna Robertsholm och Falun bygger på kartdata från OpenStreetMap (© OpenStreetMap-bidragsgivare, openstreetmap.org/copyright), Robertsholm även på husdata från Microsoft Global ML Building Footprints, båda under ODbL.', y + 14, 12, 480, '#9fb0c8');
+    y = wrapText('Banorna Robertsholm, Gävle C och Falun bygger på kartdata från OpenStreetMap (© OpenStreetMap-bidragsgivare, openstreetmap.org/copyright), Robertsholm även på husdata från Microsoft Global ML Building Footprints, båda under ODbL.', y + 14, 12, 480, '#9fb0c8');
     wrapText(IS_TOUCH ? 'Tryck för att gå tillbaka.' : 'Tryck Enter eller Esc för att gå tillbaka.', y + 22, 12, 480, '#7f8ea4');
   }
   if (G.mode === 'briefing') {
