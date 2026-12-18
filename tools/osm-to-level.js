@@ -78,7 +78,7 @@ function rng(seed) {
 }
 
 // ---------- Overpass ----------
-const ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+const ENDPOINTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 function overpassQuery([s, w, n, e]) {
   const bb = `${s},${w},${n},${e}`;
   return `[out:json][timeout:60][bbox:${bb}];(way["building"];relation["building"];way["highway"];way["railway"];way["natural"];relation["natural"="water"];way["waterway"];way["landuse"];relation["landuse"];way["leisure"];way["amenity"];);out geom;`;
@@ -709,7 +709,7 @@ function generate(raw, opt, debug = {}) {
   const nEn = [...ents.values()].filter(c => 'ghmndoZ'.includes(c)).length;
   const L = {
     name: opt.name, title: opt.title, w, h, fill: FILL,
-    brief: `Järnkorpen har ett gömställe i ${opt.name}. Hitta det röda nyckelkortet och slå av spaken i det inre rummet.`,
+    brief: `Smittan har nått ${opt.name}. Hitta det röda nyckelkortet och slå om spaken i det inre rummet.`,
     tall: opt.storeys || 2, outFloor: 'cobbleSnow', inFloor: 'planks', inCeil: 'beams', snow: true, par: Math.round((90 + nEn * 6) / 10) * 10,
     fog: [14, 18, 34], fogD: 0.07, ambOut: [70, 78, 112], ambIn: [62, 56, 50],
     ops: [...ops, ...entOps],

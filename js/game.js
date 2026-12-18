@@ -1271,8 +1271,8 @@ function drawMenu() {
   if (G.mode === 'about') {
     textCenter('OM SPELET', 70, 24, '#ffe8c8', 900);
     let y = wrapText('Stadsholmen 3D är ett fristående spel i stil med 90-talets korridorskjutare. Grafik, banor, ljud och musik är gjorda från grunden och genereras i webbläsaren.', 110, 13, 480);
-    y = wrapText('En smitta bryter ut i Stockholm en snöig decembernatt. Du är polis i Gamla stan när de första smittade går till anfall. Ta dig genom staden och ombord på nattåget norrut, vidare till Robertsholm utanför Hofors, där det ska finnas en nödsändare, och därifrån med räddningståget till Falun. Smittan, tågbolaget Nordstjärnan och händelserna är påhittade.', y + 14, 13, 480);
-    y = wrapText('Banan Robertsholm bygger på kartdata från OpenStreetMap (© OpenStreetMap-bidragsgivare, openstreetmap.org/copyright) och husdata från Microsoft Global ML Building Footprints, båda under ODbL.', y + 14, 12, 480, '#9fb0c8');
+    y = wrapText('En smitta bryter ut i Stockholm en snöig decembernatt. Du är polis i Gamla stan när de första smittade går till anfall. Ta dig genom staden och ombord på nattåget norrut, vidare till Robertsholm utanför Hofors, där det ska finnas en nödsändare, och därifrån med räddningståget till Falun, där lägret vid Stora Torget har fallit. Smittan, tågbolaget Nordstjärnan och händelserna är påhittade.', y + 14, 13, 480);
+    y = wrapText('Banorna Robertsholm och Falun bygger på kartdata från OpenStreetMap (© OpenStreetMap-bidragsgivare, openstreetmap.org/copyright), Robertsholm även på husdata från Microsoft Global ML Building Footprints, båda under ODbL.', y + 14, 12, 480, '#9fb0c8');
     wrapText(IS_TOUCH ? 'Tryck för att gå tillbaka.' : 'Tryck Enter eller Esc för att gå tillbaka.', y + 22, 12, 480, '#7f8ea4');
   }
   if (G.mode === 'briefing') {
@@ -1292,8 +1292,8 @@ function drawMenu() {
   }
   if (G.mode === 'victory') {
     ctx.fillStyle = 'rgba(4,8,16,0.85)'; ctx.fillRect(0, 0, W, H);
-    textCenter('FRAMME I FALUN', 120, 32, '#ffe8c8', 900);
-    const y = wrapText('Dubbeldäckaren rullar in i Falun när det ljusnar. Stationen är avspärrad, men vakterna vid grinden är friska, och bakom dem lyser det i fönstren. De överlevande från Hofors kliver av en efter en. Smittan är inte över, men här finns folk som håller emot. Det har slutat snöa.', 165, 14, 470);
+    textCenter('SIRENERNA LJUDER', 120, 32, '#ffe8c8', 900);
+    const y = wrapText('Varningssirenerna ljuder över Falun i gryningen. I fönster efter fönster tänds ljus, och de överlevande tar sig in bakom portarna vid Stora Torget, där lägret byggs upp igen. Smittan är inte över, men stan håller emot. Det har slutat snöa.', 165, 14, 470);
     textCenter(`Slutpoäng: ${G.score}`, y + 30, 22, '#ffd060', 800);
     if (G.modeT > 1.5 && G.modeT % 1 < 0.7) textCenter(OK_TXT, y + 75, 14, '#fff', 600);
   }
